@@ -1,15 +1,15 @@
 // KH-05: top khách thân thiết theo tổng chi tiêu (hóa đơn đã thanh toán), lọc theo ngày thanh toán. Bỏ khách vãng lai.
 import { useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useNguon } from '../../hooks/useApi.js';
 import DataTable from '../../components/DataTable.jsx';
-import { topKhach } from '../../api/khach-hang.api.js';
+import { nguonTopKhach } from '../../api/khach-hang.api.js';
 import { soThuong, tien } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
 export default function ThanThietTab() {
   const [loc, setLoc] = useState({ tu_ngay: '', den_ngay: '', top: '10' });
   const sai = loc.tu_ngay && loc.den_ngay && loc.tu_ngay > loc.den_ngay;
-  const ds = useApi(() => topKhach({ ...loc }), sai ? [] : [loc.tu_ngay, loc.den_ngay, loc.top]);
+  const ds = useNguon(nguonTopKhach({ ...loc }), { bat: !sai });
   const dong = (ds.data ?? []).map((d, i) => ({ ...d, hang: i + 1 }));
   const doi = k => e => setLoc(l => ({ ...l, [k]: e.target.value }));
 

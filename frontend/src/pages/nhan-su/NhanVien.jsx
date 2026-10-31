@@ -1,12 +1,12 @@
 // Màn Nhân viên (NS-01..NS-03): danh sách có tìm kiếm, lọc, phân trang + panel thêm/sửa/xóa.
 import { useEffect, useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useBangNho } from '../../hooks/useBangNho.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import DataTable from '../../components/DataTable.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import Icon from '../../components/Icon.jsx';
 import NhanVienPanel from './NhanVienPanel.jsx';
-import { dsNhanVien } from '../../api/nhan-su.api.js';
+import { nguonNhanVienBang, nguonNhanVienMayChu } from '../../api/nhan-su.api.js';
 import { TEN_QUYEN } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
@@ -17,14 +17,13 @@ export default function NhanVien() {
   const { nguoiDung } = useAuth();
   const laAdmin = nguoiDung.quyen_truy_cap === 'admin';
   const [o, setO] = useState('');
-  const [loc, setLoc] = useState({ tu_khoa: '', trang_thai: '', quyen_truy_cap: '', trang: 1 });
+  const [loc, setLoc] = useState({ trang_thai: '', quyen_truy_cap: '' });
   const [chon, setChon] = useState(null); // null | 'them' | nhân viên
-  useEffect(() => { const t = setTimeout(() => setLoc(l => (l.tu_khoa === o.trim() ? l : { ...l, tu_khoa: o.trim(), trang: 1 })), 300); return () => clearTimeout(t); }, [o]);
 
-  const ds = useApi(() => dsNhanVien({ ...loc, moi_trang: MOI_TRANG }), [loc.tu_khoa, loc.trang_thai, loc.quyen_truy_cap, loc.trang]);
+  const ds = useBangNho({ bang: nguonNhanVienBang, mayChu: nguonNhanVienMayChu, tim: o, boLoc: loc, truongTim: ['ho_ten', 'so_dien_thoai', 'ten_dang_nhap'], moiTrang: MOI_TRANG });
   const dong = (ds.data?.data ?? []).map(d => ({ ...d, __mo: d.trang_thai === 'nghi_viec' }));
   const tong = ds.data?.tong_so_ban_ghi ?? 0;
-  const doiLoc = k => e => setLoc(l => ({ ...l, [k]: e.target.value, trang: 1 }));
+  const doiLoc = k => e => setLoc(l => ({ ...l, [k]: e.target.value }));
   const maChon = chon && chon !== 'them' ? chon.ma_nhan_vien : null;
   const nvDangChon = maChon ? dong.find(d => d.ma_nhan_vien === maChon) ?? chon : null; // lấy bản mới nhất trong bảng nếu còn
 
@@ -40,7 +39,7 @@ export default function NhanVien() {
       <div className="dau-trang">
         <div>
           <h1>Nhân viên</h1>
-          <p>{ds.loading && !ds.data ? 'Đang tải…' : `${tong} nhân viên${loc.tu_khoa || loc.trang_thai || loc.quyen_truy_cap ? ' khớp bộ lọc' : ''}`}</p>
+          <p>{ds.loading && !ds.data ? 'Đang tải…' : `${tong} nhân viên${o.trim() || loc.trang_thai || loc.quyen_truy_cap ? ' khớp bộ lọc' : ''}`}</p>
         </div>
         {laAdmin && <div className="hang-nut"><button type="button" className="btn btn-primary" onClick={() => setChon('them')}>Thêm nhân viên</button></div>}
       </div>
@@ -72,7 +71,7 @@ export default function NhanVien() {
         <div className="the chinh">
           <DataTable tenBang="Danh sách nhân viên" cot={cot} dong={dong} khoaDong="ma_nhan_vien" dangChon={maChon} dangTai={ds.loading}
                      onChonDong={d => setChon(d)} trong="Không có nhân viên nào khớp bộ lọc" />
-          <Pagination trang={loc.trang} moiTrang={MOI_TRANG} tong={tong} onDoi={t => setLoc(l => ({ ...l, trang: t }))} />
+          <Pagination trang={ds.trang} moiTrang={MOI_TRANG} tong={tong} onDoi={ds.doiTrang} />
         </div>
         {chon === null
           ? <aside className="the panel panel-rong">Chọn một nhân viên trong bảng để xem hoặc sửa{laAdmin ? ', hoặc bấm “Thêm nhân viên”' : ''}.</aside>

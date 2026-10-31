@@ -2,7 +2,7 @@
 // Hàm nhận tham số cuối `conn` (mặc định pool) để dùng chung trong transaction.
 const pool = require('../../config/db');
 
-const escapeLike = s => s.replace(/[\\%_]/g, '\\$&');
+const { mauLike, khongD } = require('../../utils/tim-kiem');   // tìm không phân biệt dấu VÀ đ/d
 
 // ---------- Danh mục ----------
 async function dsDanhMuc(conn = pool) {
@@ -39,7 +39,7 @@ function bo_loc(f) {
   const dk = [];
   const tham = [];
   if (f.ma_danh_muc) { dk.push('sp.ma_danh_muc = ?'); tham.push(f.ma_danh_muc); }
-  if (f.tu_khoa) { dk.push('sp.ten_san_pham LIKE ?'); tham.push(`%${escapeLike(f.tu_khoa)}%`); }
+  if (f.tu_khoa) { dk.push(`${khongD('sp.ten_san_pham')} LIKE ?`); tham.push(mauLike(f.tu_khoa)); }
   if (f.trang_thai) { dk.push('sp.trang_thai = ?'); tham.push(f.trang_thai); }
   return { where: dk.length ? `WHERE ${dk.join(' AND ')}` : '', tham };
 }

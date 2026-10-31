@@ -1,13 +1,15 @@
 // Màn Sản phẩm (SP-01..SP-05): bảng + bộ lọc + panel thêm/sửa. Danh sách lấy từ GET /san-pham (phân trang),
 // cột Khuyến mãi và Công thức ghép từ GET /san-pham/menu (chỉ có sản phẩm đang bán).
-import { useEffect, useMemo, useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useMemo, useState } from 'react';
+import { useNguon } from '../../hooks/useApi.js';
+import { useBangNho, useDong } from '../../hooks/useBangNho.js';
 import DataTable from '../../components/DataTable.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import Icon from '../../components/Icon.jsx';
 import SanPhamPanel from './SanPhamPanel.jsx';
 import DanhMucDialog from './DanhMucDialog.jsx';
-import { dsSanPham, dsDanhMuc, menu, dsNguyenLieu } from '../../api/san-pham.api.js';
+import { nguonSanPhamBang, nguonSanPhamMayChu, nguonDanhMuc, nguonMenu } from '../../api/san-pham.api.js';
+import { nguonNguyenLieuBang } from '../../api/kho.api.js';
 import { tien } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
@@ -15,26 +17,21 @@ const MOI_TRANG = 10;
 
 export default function SanPham() {
   const [tim, setTim] = useState('');
-  const [loc, setLoc] = useState({ tu_khoa: '', ma_danh_muc: '', trang_thai: '', trang: 1 });
+  const [loc, setLoc] = useState({ ma_danh_muc: '', trang_thai: '' });
   const [chon, setChon] = useState(null);          // null | 'them' | mã sản phẩm
   const [moDanhMuc, setMoDanhMuc] = useState(false);
 
-  // Gõ tìm kiếm: chờ 300ms mới gọi API
-  useEffect(() => {
-    const t = setTimeout(() => setLoc(l => (l.tu_khoa === tim.trim() ? l : { ...l, tu_khoa: tim.trim(), trang: 1 })), 300);
-    return () => clearTimeout(t);
-  }, [tim]);
-
-  const ds = useApi(() => dsSanPham({ ...loc, moi_trang: MOI_TRANG }), [loc.tu_khoa, loc.ma_danh_muc, loc.trang_thai, loc.trang]);
-  const dm = useApi(dsDanhMuc, []);
-  const mn = useApi(menu, []);
-  const nl = useApi(async () => (await dsNguyenLieu()).data, []);
+  // Tải cả bảng 1 lần rồi tìm / lọc / phân trang cục bộ; bảng quá lớn thì quay về tìm ở máy chủ
+  const ds = useBangNho({ bang: nguonSanPhamBang, mayChu: nguonSanPhamMayChu, tim, boLoc: loc, truongTim: ['ten_san_pham'], moiTrang: MOI_TRANG });
+  const dm = useNguon(nguonDanhMuc);
+  const mn = useNguon(nguonMenu);
+  const nl = useDong(nguonNguyenLieuBang);
 
   const thongTinMenu = useMemo(() => new Map((mn.data ?? []).map(m => [m.ma_san_pham, m])), [mn.data]);
   const dong = (ds.data?.data ?? []).map(d => ({ ...d, __mo: d.trang_thai === 'ngung_ban' }));
   const tong = ds.data?.tong_so_ban_ghi ?? 0;
   const spDangChon = typeof chon === 'number' ? dong.find(d => d.ma_san_pham === chon) ?? null : null;
-  const doiLoc = k => e => setLoc(l => ({ ...l, [k]: e.target.value, trang: 1 }));
+  const doiLoc = k => e => setLoc(l => ({ ...l, [k]: e.target.value }));
 
   const cot = [
     { khoa: 'ten_san_pham', tieuDe: 'Sản phẩm', hienThi: d => (
@@ -70,7 +67,7 @@ export default function SanPham() {
       <div className="dau-trang">
         <div>
           <h1>Sản phẩm</h1>
-          <p>{ds.loading && !ds.data ? 'Đang tải…' : `${tong} sản phẩm${loc.tu_khoa || loc.ma_danh_muc || loc.trang_thai ? ' khớp bộ lọc' : ''}`}</p>
+          <p>{ds.loading && !ds.data ? 'Đang tải…' : `${tong} sản phẩm${tim.trim() || loc.ma_danh_muc || loc.trang_thai ? ' khớp bộ lọc' : ''}`}</p>
         </div>
         <div className="hang-nut">
           <button type="button" className="btn" onClick={() => setMoDanhMuc(true)}>Quản lý danh mục</button>
@@ -112,7 +109,7 @@ export default function SanPham() {
         <div className="the chinh">
           <DataTable tenBang="Danh sách sản phẩm" cot={cot} dong={dong} khoaDong="ma_san_pham" dangChon={chon} dangTai={ds.loading}
                      onChonDong={d => setChon(d.ma_san_pham)} trong="Không có sản phẩm nào khớp bộ lọc" />
-          <Pagination trang={loc.trang} moiTrang={MOI_TRANG} tong={tong} onDoi={t => setLoc(l => ({ ...l, trang: t }))} />
+          <Pagination trang={ds.trang} moiTrang={MOI_TRANG} tong={tong} onDoi={ds.doiTrang} />
         </div>
 
         {chon === null ? (

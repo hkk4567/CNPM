@@ -1,0 +1,97 @@
+{
+  "the": "sau-buoc-5b",
+  "luc": "2026-10-30T07:37:33.234Z",
+  "tong": 9,
+  "lap": 0,
+  "kichBan": [
+    {
+      "ten": "chuyen-tab-kho",
+      "mota": "Kho: Tồn kho → Nguyên liệu → Lịch sử nhập → Nhà cung cấp → Tồn kho → Nguyên liệu → Nhà cung cấp",
+      "tongTatCa": 7,
+      "tong": 1,
+      "rieng": 1,
+      "lap": 0,
+      "theoDuong": {
+        "GET /kho/phieu-nhap": 1
+      },
+      "request": [
+        "GET /kho/phieu-nhap?moi_trang=10&trang=1"
+      ],
+      "khongChamDb": 6
+    },
+    {
+      "ten": "vao-lai-trang",
+      "mota": "Sản phẩm → Khuyến mãi → Sản phẩm → Khuyến mãi → Sản phẩm (qua menu bên)",
+      "tongTatCa": 5,
+      "tong": 1,
+      "rieng": 1,
+      "lap": 0,
+      "theoDuong": {
+        "GET /khuyen-mai": 1
+      },
+      "request": [
+        "GET /khuyen-mai?moi_trang=10&trang=1"
+      ],
+      "khongChamDb": 4
+    },
+    {
+      "ten": "go-roi-xoa-tim",
+      "mota": "Nguyên liệu: gõ \"tran\" → xóa → gõ lại \"tran\" → xóa 1 ký tự \"tra\" → gõ lại \"tran\"",
+      "tongTatCa": 0,
+      "tong": 0,
+      "rieng": 0,
+      "lap": 0,
+      "theoDuong": {},
+      "request": [],
+      "khongChamDb": 0
+    },
+    {
+      "ten": "go-tang-dan",
+      "mota": "Nguyên liệu: gõ chậm \"c\" → \"ca\" → \"caf\" → \"cafe\" (mỗi bước dừng quá 300ms)",
+      "tongTatCa": 0,
+      "tong": 0,
+      "rieng": 0,
+      "lap": 0,
+      "theoDuong": {},
+      "request": [],
+      "khongChamDb": 0
+    },
+    {
+      "ten": "dung-chung-nhan-su",
+      "mota": "Lịch làm việc → Nhân viên → Lịch làm việc → Nhân viên (cùng danh sách nhân viên/ca)",
+      "tongTatCa": 3,
+      "tong": 0,
+      "rieng": 0,
+      "lap": 0,
+      "theoDuong": {},
+      "request": [],
+      "khongChamDb": 3
+    },
+    {
+      "ten": "xem-bao-cao",
+      "mota": "Báo cáo: tab Sản phẩm bán chạy → rời sang Sản phẩm → quay lại Báo cáo → đổi từ ngày rồi đổi lại (Xem báo cáo)",
+      "tongTatCa": 10,
+      "tong": 7,
+      "rieng": 7,
+      "lap": 0,
+      "theoDuong": {
+        "GET /bao-cao/san-pham-ban-chay": 2,
+        "GET /san-pham": 1,
+        "GET /danh-muc": 1,
+        "GET /san-pham/menu": 1,
+        "GET /kho/nguyen-lieu": 1,
+        "GET /bao-cao/doanh-thu": 1
+      },
+      "request": [
+        "GET /bao-cao/san-pham-ban-chay?den_ngay=2026-10-30&top=10&tu_ngay=2026-10-01",
+        "GET /san-pham?moi_trang=100&trang=1",
+        "GET /danh-muc",
+        "GET /san-pham/menu",
+        "GET /kho/nguyen-lieu?moi_trang=100&trang=1",
+        "GET /bao-cao/doanh-thu?den_ngay=2026-10-30&nhom=ngay&tu_ngay=2026-09-01",
+        "GET /bao-cao/san-pham-ban-chay?den_ngay=2026-10-30&top=5&tu_ngay=2026-09-01"
+      ],
+      "khongChamDb": 3
+    }
+  ]
+}

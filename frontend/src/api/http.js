@@ -1,4 +1,6 @@
 // Lớp gọi API dùng chung: gắn Authorization, đọc { ok, data } / { ok:false, loi, thong_bao, chi_tiet }, ném ApiError khi lỗi.
+import { nhanGhiCuaMinh } from './dong-bo.js';
+
 const BASE = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 const KHOA_TOKEN = 'cafe_token';
 
@@ -43,6 +45,8 @@ async function goi(phuongThuc, duongDan, { query, body } = {}) {
   } catch {
     throw new ApiError(0, 'MAT_KET_NOI', 'Không kết nối được máy chủ. Hãy kiểm tra backend và MySQL (XAMPP) đã bật chưa.');
   }
+  // Lần ghi của chính mình: báo cho dong-bo để lần hỏi phiên bản sau không coi là thay đổi của người khác
+  if (phuongThuc !== 'GET') { const ph = res.headers.get('X-Phien-Ban'); if (ph) nhanGhiCuaMinh(ph); }
   let json = null;
   try { json = await res.json(); } catch { /* phản hồi không phải JSON */ }
 

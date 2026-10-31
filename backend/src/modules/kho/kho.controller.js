@@ -29,6 +29,7 @@ exports.danhSachNcc = async (req, res) => {
 exports.tonKho = async (req, res) => ok(res, await service.tonKho(req.du_lieu.query));
 
 // KHO-03
+exports.tatCaCongThuc = async (req, res) => ok(res, await service.tatCaCongThuc());
 exports.xemCongThuc = async (req, res) => ok(res, await service.xemCongThuc(req.du_lieu.params.ma));
 exports.datCongThuc = async (req, res) => ok(res, await service.datCongThuc(req.du_lieu.params.ma, req.du_lieu.body.nguyen_lieu));
 

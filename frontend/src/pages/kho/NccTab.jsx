@@ -1,13 +1,13 @@
 // KHO-02: nhà cung cấp. Nhà cung cấp đã có phiếu nhập thì không xóa được (backend trả 409).
 import { useEffect, useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useBangNho } from '../../hooks/useBangNho.js';
 import { useToast } from '../../components/Toast.jsx';
 import DataTable from '../../components/DataTable.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import Truong from '../../components/Truong.jsx';
 import Icon from '../../components/Icon.jsx';
-import { dsNcc, taoNcc, suaNcc, xoaNcc } from '../../api/kho.api.js';
+import { nguonNccBang, nguonNccMayChu, taoNcc, suaNcc, xoaNcc } from '../../api/kho.api.js';
 import { loiTheoTruong, thongBaoLoi } from '../../utils/loi.js';
 
 const MOI_TRANG = 10;
@@ -72,11 +72,9 @@ function Panel({ ncc, onDaLuu, onDaXoa, onDong }) {
 
 export default function NccTab() {
   const [tim, setTim] = useState('');
-  const [loc, setLoc] = useState({ tu_khoa: '', trang: 1 });
   const [chon, setChon] = useState(null);
-  useEffect(() => { const t = setTimeout(() => setLoc(l => (l.tu_khoa === tim.trim() ? l : { tu_khoa: tim.trim(), trang: 1 })), 300); return () => clearTimeout(t); }, [tim]);
 
-  const ds = useApi(() => dsNcc({ ...loc, moi_trang: MOI_TRANG }), [loc.tu_khoa, loc.trang]);
+  const ds = useBangNho({ bang: nguonNccBang, mayChu: nguonNccMayChu, tim, truongTim: ['ten_ncc', 'so_dien_thoai'], moiTrang: MOI_TRANG });
   const dong = ds.data?.data ?? [];
   const tong = ds.data?.tong_so_ban_ghi ?? 0;
   const dangChon = typeof chon === 'number' ? dong.find(d => d.ma_ncc === chon) ?? null : null;
@@ -101,7 +99,7 @@ export default function NccTab() {
       <div className="hai-cot">
         <div className="the chinh">
           <DataTable tenBang="Danh sách nhà cung cấp" cot={cot} dong={dong} khoaDong="ma_ncc" dangChon={chon} dangTai={ds.loading} onChonDong={d => setChon(d.ma_ncc)} trong="Chưa có nhà cung cấp nào" />
-          <Pagination trang={loc.trang} moiTrang={MOI_TRANG} tong={tong} onDoi={t => setLoc(l => ({ ...l, trang: t }))} />
+          <Pagination trang={ds.trang} moiTrang={MOI_TRANG} tong={tong} onDoi={ds.doiTrang} />
         </div>
         {chon === null ? <aside className="the panel panel-rong">Chọn một nhà cung cấp để sửa, hoặc bấm “Thêm nhà cung cấp”.</aside>
           : (chon === 'them' || dangChon) && (

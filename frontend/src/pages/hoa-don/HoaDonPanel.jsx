@@ -1,11 +1,11 @@
 // Chi tiết một hóa đơn (POS-11), chỉ xem. Nút "In hóa đơn" in riêng khung này (xem @media print trong index.css).
-import { useApi } from '../../hooks/useApi.js';
-import { chiTietHoaDon } from '../../api/hoa-don.api.js';
+import { useNguon } from '../../hooks/useApi.js';
+import { nguonChiTietHoaDon } from '../../api/hoa-don.api.js';
 import { CHIP_TRANG_THAI_HD, PHUONG_THUC, TEN_TRANG_THAI_HD, ngayGioNgan, tien } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
 export default function HoaDonPanel({ ma, onDong }) {
-  const r = useApi(() => chiTietHoaDon(ma), [ma]);
+  const r = useNguon(nguonChiTietHoaDon(ma));
   const h = r.data;
   const daTT = h?.trang_thai === 'da_thanh_toan';
 

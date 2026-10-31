@@ -1,0 +1,104 @@
+{
+  "the": "sau-buoc-2",
+  "luc": "2026-10-29T02:31:03.865Z",
+  "tong": 22,
+  "lap": 7,
+  "kichBan": [
+    {
+      "ten": "chuyen-tab-kho",
+      "mota": "Kho: Tồn kho → Nguyên liệu → Lịch sử nhập → Nhà cung cấp → Tồn kho → Nguyên liệu → Nhà cung cấp",
+      "tongTatCa": 11,
+      "tong": 5,
+      "rieng": 3,
+      "lap": 2,
+      "theoDuong": {
+        "GET /kho/nguyen-lieu": 2,
+        "GET /kho/phieu-nhap": 1,
+        "GET /kho/nha-cung-cap": 2
+      },
+      "request": [
+        "GET /kho/nguyen-lieu?moi_trang=10&trang=1",
+        "GET /kho/phieu-nhap?moi_trang=10&trang=1",
+        "GET /kho/nha-cung-cap?moi_trang=10&trang=1",
+        "GET /kho/nguyen-lieu?moi_trang=10&trang=1",
+        "GET /kho/nha-cung-cap?moi_trang=10&trang=1"
+      ],
+      "khongChamDb": 6
+    },
+    {
+      "ten": "vao-lai-trang",
+      "mota": "Sản phẩm → Khuyến mãi → Sản phẩm → Khuyến mãi → Sản phẩm (qua menu bên)",
+      "tongTatCa": 9,
+      "tong": 5,
+      "rieng": 3,
+      "lap": 2,
+      "theoDuong": {
+        "GET /khuyen-mai": 2,
+        "GET /san-pham": 3
+      },
+      "request": [
+        "GET /khuyen-mai?moi_trang=10&trang=1",
+        "GET /san-pham?moi_trang=100",
+        "GET /san-pham?moi_trang=10&trang=1",
+        "GET /khuyen-mai?moi_trang=10&trang=1",
+        "GET /san-pham?moi_trang=10&trang=1"
+      ],
+      "khongChamDb": 4
+    },
+    {
+      "ten": "go-roi-xoa-tim",
+      "mota": "Nguyên liệu: gõ \"tran\" → xóa → gõ lại \"tran\" → xóa 1 ký tự \"tra\" → gõ lại \"tran\"",
+      "tongTatCa": 5,
+      "tong": 5,
+      "rieng": 3,
+      "lap": 2,
+      "theoDuong": {
+        "GET /kho/nguyen-lieu": 5
+      },
+      "request": [
+        "GET /kho/nguyen-lieu?moi_trang=10&trang=1&tu_khoa=tran",
+        "GET /kho/nguyen-lieu?moi_trang=10&trang=1",
+        "GET /kho/nguyen-lieu?moi_trang=10&trang=1&tu_khoa=tran",
+        "GET /kho/nguyen-lieu?moi_trang=10&trang=1&tu_khoa=tra",
+        "GET /kho/nguyen-lieu?moi_trang=10&trang=1&tu_khoa=tran"
+      ],
+      "khongChamDb": 0
+    },
+    {
+      "ten": "go-tang-dan",
+      "mota": "Nguyên liệu: gõ chậm \"c\" → \"ca\" → \"caf\" → \"cafe\" (mỗi bước dừng quá 300ms)",
+      "tongTatCa": 4,
+      "tong": 4,
+      "rieng": 4,
+      "lap": 0,
+      "theoDuong": {
+        "GET /kho/nguyen-lieu": 4
+      },
+      "request": [
+        "GET /kho/nguyen-lieu?moi_trang=10&trang=1&tu_khoa=c",
+        "GET /kho/nguyen-lieu?moi_trang=10&trang=1&tu_khoa=ca",
+        "GET /kho/nguyen-lieu?moi_trang=10&trang=1&tu_khoa=caf",
+        "GET /kho/nguyen-lieu?moi_trang=10&trang=1&tu_khoa=cafe"
+      ],
+      "khongChamDb": 0
+    },
+    {
+      "ten": "dung-chung-nhan-su",
+      "mota": "Lịch làm việc → Nhân viên → Lịch làm việc → Nhân viên (cùng danh sách nhân viên/ca)",
+      "tongTatCa": 6,
+      "tong": 3,
+      "rieng": 2,
+      "lap": 1,
+      "theoDuong": {
+        "GET /nhan-su": 2,
+        "GET /nhan-su/lich-tuan": 1
+      },
+      "request": [
+        "GET /nhan-su?moi_trang=10&trang=1",
+        "GET /nhan-su/lich-tuan?tu_ngay=2026-10-26",
+        "GET /nhan-su?moi_trang=10&trang=1"
+      ],
+      "khongChamDb": 3
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 // KM-07: hiệu quả của khuyến mãi (chỉ tính hóa đơn đã thanh toán), lọc theo ngày thanh toán.
 import { useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
-import { baoCaoKhuyenMai } from '../../api/khuyen-mai.api.js';
+import { useNguon } from '../../hooks/useApi.js';
+import { nguonHieuQuaKhuyenMai } from '../../api/khuyen-mai.api.js';
 import { soThuong, tien } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
@@ -9,7 +9,7 @@ export default function HieuQua({ ma }) {
   const [tu, setTu] = useState('');
   const [den, setDen] = useState('');
   const sai = tu && den && tu > den;
-  const bc = useApi(() => baoCaoKhuyenMai(ma, { tu_ngay: tu, den_ngay: den }), [ma, sai ? '' : tu, sai ? '' : den]);
+  const bc = useNguon(nguonHieuQuaKhuyenMai(ma, { tu_ngay: tu, den_ngay: den }), { bat: !sai });
   const r = bc.data;
   const o = (nhan, giaTri) => <div className="so-lieu"><span>{nhan}</span><strong>{giaTri}</strong></div>;
 

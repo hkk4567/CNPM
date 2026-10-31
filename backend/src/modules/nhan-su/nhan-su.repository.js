@@ -4,7 +4,7 @@ const pool = require('../../config/db');
 const COT = `nv.ma_nhan_vien, nv.ho_ten, nv.chuc_vu, nv.so_dien_thoai, nv.trang_thai,
   tk.ma_tai_khoan, tk.ten_dang_nhap, tk.quyen_truy_cap`;
 const TU = 'FROM NhanVien nv LEFT JOIN TaiKhoan tk ON tk.ma_nhan_vien = nv.ma_nhan_vien';
-const escapeLike = x => x.replace(/[\\%_]/g, '\\$&');
+const { mauLike, khongD } = require('../../utils/tim-kiem');   // tìm không phân biệt dấu VÀ đ/d
 
 async function timNhanVien(ma, conn = pool) {
   const [rows] = await conn.query(`SELECT ${COT} ${TU} WHERE nv.ma_nhan_vien = ?`, [ma]);
@@ -70,7 +70,7 @@ async function xoaNhanVien(ma, conn) { await conn.query('DELETE FROM NhanVien WH
 
 async function danhSachNhanVien({ tu_khoa, trang_thai, quyen_truy_cap }, { limit, offset }, conn = pool) {
   const dk = []; const tham = [];
-  if (tu_khoa) { dk.push('(nv.ho_ten LIKE ? OR nv.so_dien_thoai LIKE ? OR tk.ten_dang_nhap LIKE ?)'); const m = `%${escapeLike(tu_khoa)}%`; tham.push(m, m, m); }
+  if (tu_khoa) { dk.push(`(${khongD('nv.ho_ten')} LIKE ? OR nv.so_dien_thoai LIKE ? OR tk.ten_dang_nhap LIKE ?)`); const m = mauLike(tu_khoa); tham.push(m, m, m); }
   if (trang_thai) { dk.push('nv.trang_thai = ?'); tham.push(trang_thai); }
   if (quyen_truy_cap) { dk.push('tk.quyen_truy_cap = ?'); tham.push(quyen_truy_cap); }
   const where = dk.length ? `WHERE ${dk.join(' AND ')}` : '';

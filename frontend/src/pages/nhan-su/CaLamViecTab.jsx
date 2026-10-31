@@ -1,11 +1,11 @@
 // NS-04: ca làm việc (thêm, sửa, xóa). Ca không qua nửa đêm: giờ bắt đầu phải sớm hơn giờ kết thúc. Ca đã có phân công thì không xóa được (409).
 import { useEffect, useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useApi, useNguon } from '../../hooks/useApi.js';
 import { useToast } from '../../components/Toast.jsx';
 import DataTable from '../../components/DataTable.jsx';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import Truong from '../../components/Truong.jsx';
-import { dsCa, taoCa, suaCa, xoaCa } from '../../api/nhan-su.api.js';
+import { nguonCa, taoCa, suaCa, xoaCa } from '../../api/nhan-su.api.js';
 import { gioNgan, soThuong } from '../../utils/format.js';
 import { loiTheoTruong, thongBaoLoi } from '../../utils/loi.js';
 
@@ -69,7 +69,7 @@ function Panel({ ca, onDaLuu, onDaXoa, onDong }) {
 }
 
 export default function CaLamViecTab() {
-  const ds = useApi(() => dsCa(), []);
+  const ds = useNguon(nguonCa);
   const [chon, setChon] = useState(null); // null | 'them' | mã ca
   const dong = ds.data ?? [];
   const caChon = typeof chon === 'number' ? dong.find(c => c.ma_ca === chon) ?? null : null;

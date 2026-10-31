@@ -1,13 +1,14 @@
 // Màn Hóa đơn (POS-10, POS-11) cho quản lý / admin: xem order và hóa đơn của MỌI ngày (nhân viên chỉ xem được hôm nay).
 // Chọn ngày, lọc trạng thái và nhân viên; dải số liệu và bảng tính trên các hóa đơn của ngày đó; bấm một hàng để xem chi tiết và in.
 import { useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useNguon } from '../../hooks/useApi.js';
+import { useDong } from '../../hooks/useBangNho.js';
 import DataTable from '../../components/DataTable.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import { ChiSo } from '../../components/BieuDo.jsx';
 import HoaDonPanel from './HoaDonPanel.jsx';
-import { dsHoaDon } from '../../api/hoa-don.api.js';
-import { dsNhanVien } from '../../api/nhan-su.api.js';
+import { nguonDsHoaDon } from '../../api/hoa-don.api.js';
+import { nguonNhanVienBang } from '../../api/nhan-su.api.js';
 import { CHIP_TRANG_THAI_HD, PHUONG_THUC, TEN_TRANG_THAI_HD, congNgay, gioPhut, homNay, ngayNganGon, soThuong, tien } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
@@ -22,8 +23,8 @@ export default function HoaDon() {
   const [trang, setTrang] = useState(1);
   const [chon, setChon] = useState(null);
 
-  const dsNv = useApi(() => dsNhanVien({ moi_trang: 100 }), []);
-  const ds = useApi(() => dsHoaDon({ ngay, trang_thai: trangThai, ma_nhan_vien: nv, moi_trang: TOI_DA }), [ngay, trangThai, nv]);
+  const dsNv = useDong(nguonNhanVienBang);
+  const ds = useNguon(nguonDsHoaDon({ ngay, trang_thai: trangThai, ma_nhan_vien: nv, moi_trang: TOI_DA }, ngay === hom));
   const dong = ds.data?.data ?? [];
   const tong = ds.data?.tong_so_ban_ghi ?? 0;
   const cat = tong > dong.length; // có hơn 200 hóa đơn: số liệu chỉ tính phần đã tải
@@ -79,7 +80,7 @@ export default function HoaDon() {
           <label htmlFor="hd-nv" className="sr-only">Nhân viên</label>
           <select id="hd-nv" className="o-nhap" value={nv} onChange={doi(setNv)}>
             <option value="">Mọi nhân viên</option>
-            {(dsNv.data?.data ?? []).map(n => <option key={n.ma_nhan_vien} value={n.ma_nhan_vien}>{n.ho_ten}</option>)}
+            {(dsNv.data ?? []).map(n => <option key={n.ma_nhan_vien} value={n.ma_nhan_vien}>{n.ho_ten}</option>)}
           </select>
         </div>
       </div>

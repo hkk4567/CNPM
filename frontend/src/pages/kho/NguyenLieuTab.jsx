@@ -1,13 +1,13 @@
 // KHO-01: danh sách nguyên liệu + thêm/sửa/xóa. Số tồn không sửa tay: chỉ đổi qua nhập hàng và bán hàng.
 import { useEffect, useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useBangNho } from '../../hooks/useBangNho.js';
 import { useToast } from '../../components/Toast.jsx';
 import DataTable from '../../components/DataTable.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import Truong from '../../components/Truong.jsx';
 import Icon from '../../components/Icon.jsx';
-import { dsNguyenLieu, taoNguyenLieu, suaNguyenLieu, xoaNguyenLieu } from '../../api/kho.api.js';
+import { nguonNguyenLieuBang, nguonNguyenLieuMayChu, taoNguyenLieu, suaNguyenLieu, xoaNguyenLieu } from '../../api/kho.api.js';
 import { soThuong } from '../../utils/format.js';
 import { loiTheoTruong, thongBaoLoi } from '../../utils/loi.js';
 
@@ -76,11 +76,10 @@ function Panel({ nl, onDaLuu, onDaXoa, onDong }) {
 
 export default function NguyenLieuTab() {
   const [tim, setTim] = useState('');
-  const [loc, setLoc] = useState({ tu_khoa: '', trang: 1 });
   const [chon, setChon] = useState(null); // null | 'them' | mã
-  useEffect(() => { const t = setTimeout(() => setLoc(l => (l.tu_khoa === tim.trim() ? l : { tu_khoa: tim.trim(), trang: 1 })), 300); return () => clearTimeout(t); }, [tim]);
 
-  const ds = useApi(() => dsNguyenLieu({ ...loc, moi_trang: MOI_TRANG }), [loc.tu_khoa, loc.trang]);
+  // Bảng nhỏ: tải toàn bộ 1 lần rồi tìm + phân trang cục bộ (0 request khi gõ); bảng quá lớn thì tự quay về tìm ở máy chủ
+  const ds = useBangNho({ bang: nguonNguyenLieuBang, mayChu: nguonNguyenLieuMayChu, tim, truongTim: ['ten_nguyen_lieu'], moiTrang: MOI_TRANG });
   const dong = ds.data?.data ?? [];
   const tong = ds.data?.tong_so_ban_ghi ?? 0;
   const dangChon = typeof chon === 'number' ? dong.find(d => d.ma_nguyen_lieu === chon) ?? null : null;
@@ -106,7 +105,7 @@ export default function NguyenLieuTab() {
       <div className="hai-cot">
         <div className="the chinh">
           <DataTable tenBang="Danh sách nguyên liệu" cot={cot} dong={dong} khoaDong="ma_nguyen_lieu" dangChon={chon} dangTai={ds.loading} onChonDong={d => setChon(d.ma_nguyen_lieu)} trong="Chưa có nguyên liệu nào" />
-          <Pagination trang={loc.trang} moiTrang={MOI_TRANG} tong={tong} onDoi={t => setLoc(l => ({ ...l, trang: t }))} />
+          <Pagination trang={ds.trang} moiTrang={MOI_TRANG} tong={tong} onDoi={ds.doiTrang} />
         </div>
         {chon === null ? <aside className="the panel panel-rong">Chọn một nguyên liệu để sửa, hoặc bấm “Thêm nguyên liệu”.</aside>
           : (chon === 'them' || dangChon) && (

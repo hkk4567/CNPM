@@ -3,14 +3,16 @@ const express = require('express');
 const cors = require('cors');
 const env = require('./config/env');
 const routes = require('./routes');
+const theoDoiGhi = require('./middlewares/theo-doi-ghi');
 const { khongTimThay, xuLyLoi } = require('./middlewares/xu-ly-loi');
 
 function taoApp() {
   const app = express();
   app.disable('x-powered-by');
-  app.use(cors({ origin: env.corsOrigin }));
+  // exposedHeaders: web chạy ở cổng khác (5173) chỉ đọc được X-Phien-Ban nếu được liệt kê ở đây
+  app.use(cors({ origin: env.corsOrigin, exposedHeaders: ['X-Phien-Ban'] }));
   app.use(express.json({ limit: '100kb' }));
-  app.use('/api', routes);
+  app.use('/api', theoDoiGhi, routes);
   app.use(khongTimThay);
   app.use(xuLyLoi);
   return app;

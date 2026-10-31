@@ -1,11 +1,11 @@
 // KH-03 tìm khách, KH-01 thêm khách, KH-02 sửa khách, KH-04 lịch sử mua (trong panel bên phải).
 // API tìm bắt buộc có từ khóa và trả tối đa 20 khách, nên chưa nhập gì thì chỉ hiện hướng dẫn.
 import { useEffect, useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useNguon } from '../../hooks/useApi.js';
 import DataTable from '../../components/DataTable.jsx';
 import Icon from '../../components/Icon.jsx';
 import KhachPanel from './KhachPanel.jsx';
-import { timKhach } from '../../api/khach-hang.api.js';
+import { nguonTimKhach } from '../../api/khach-hang.api.js';
 import { soThuong } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
@@ -18,8 +18,8 @@ export default function TraCuuTab() {
   const [sdtGoiY, setSdtGoiY] = useState('');
 
   useEffect(() => { const t = setTimeout(() => setTuKhoa(o.trim()), 300); return () => clearTimeout(t); }, [o]);
-  const kq = useApi(async () => (tuKhoa ? timKhach(tuKhoa) : []), [tuKhoa]);
-  const dong = kq.data ?? [];
+  const kq = useNguon(nguonTimKhach(tuKhoa), { bat: !!tuKhoa });    // chưa có từ khóa thì không gọi gì
+  const dong = tuKhoa ? kq.data ?? [] : [];
 
   const cot = [
     { khoa: 'ten_khach_hang', tieuDe: 'Khách hàng', hienThi: d => <strong>{d.ten_khach_hang}</strong> },

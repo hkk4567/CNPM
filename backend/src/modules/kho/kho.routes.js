@@ -24,6 +24,7 @@ router.patch('/nha-cung-cap/:ma', validate({ params: schema.ma, body: schema.sua
 router.delete('/nha-cung-cap/:ma', validate({ params: schema.ma }), controller.xoaNcc);
 
 // KHO-03 (PUT thay toàn bộ công thức của sản phẩm; GET xem)
+router.get('/cong-thuc', controller.tatCaCongThuc);                                              // mọi sản phẩm một lần (web cache 1 mục)
 router.get('/cong-thuc/:ma', validate({ params: schema.ma }), controller.xemCongThuc);
 router.put('/cong-thuc/:ma', validate({ params: schema.ma, body: schema.datCongThuc }), controller.datCongThuc);
 

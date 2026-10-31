@@ -1,8 +1,8 @@
 // KH-04: lịch sử mua của một khách (hóa đơn đã thanh toán), lọc theo ngày thanh toán, phân trang.
 // Tổng chi tiêu và số đơn do API tính trên toàn bộ kết quả lọc, không chỉ trang đang xem.
 import { useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
-import { lichSuMua } from '../../api/khach-hang.api.js';
+import { useNguon } from '../../hooks/useApi.js';
+import { nguonLichSuMua } from '../../api/khach-hang.api.js';
 import { PHUONG_THUC, ngayGioNgan, soThuong, tien } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
@@ -13,7 +13,7 @@ export default function LichSuMua({ ma }) {
   const [den, setDen] = useState('');
   const [trang, setTrang] = useState(1);
   const sai = tu && den && tu > den;
-  const ls = useApi(() => lichSuMua(ma, { tu_ngay: tu, den_ngay: den, trang, moi_trang: MOI_TRANG }), [ma, sai ? '' : tu, sai ? '' : den, trang]);
+  const ls = useNguon(nguonLichSuMua(ma, { tu_ngay: tu, den_ngay: den, trang, moi_trang: MOI_TRANG }), { bat: !sai });
   const r = ls.data;
   const tong = r?.tong_so_ban_ghi ?? 0;
   const tongTrang = Math.max(1, Math.ceil(tong / MOI_TRANG));

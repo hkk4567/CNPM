@@ -192,6 +192,20 @@ async function xemCongThuc(maSanPham) {
   return { ma_san_pham: sp.ma_san_pham, ten_san_pham: sp.ten_san_pham, nguyen_lieu: await repo.layCongThuc(maSanPham) };
 }
 
+// KHO-03 (xem mọi công thức một lần): để web tải 1 lần rồi tra theo sản phẩm, thay vì gọi riêng từng sản phẩm. Chỉ trả các sản phẩm CÓ công thức.
+// Quá GIOI_HAN_CONG_THUC dòng thì không trả gì và da_du = false: web tự quay về xem từng sản phẩm (xemCongThuc).
+const GIOI_HAN_CONG_THUC = 5000;
+async function tatCaCongThuc() {
+  const rows = await repo.layTatCaCongThuc(GIOI_HAN_CONG_THUC + 1);
+  if (rows.length > GIOI_HAN_CONG_THUC) return { da_du: false, cong_thuc: [] };
+  const theoSp = new Map();
+  for (const { ma_san_pham, ...dong } of rows) {
+    if (!theoSp.has(ma_san_pham)) theoSp.set(ma_san_pham, []);
+    theoSp.get(ma_san_pham).push(dong);
+  }
+  return { da_du: true, cong_thuc: [...theoSp].map(([ma_san_pham, nguyen_lieu]) => ({ ma_san_pham, nguyen_lieu })) };
+}
+
 function datCongThuc(maSanPham, nguyenLieu) {
   return withTransaction(async conn => {
     const sp = await sanPhamService.khoaSanPham(maSanPham, conn);
@@ -262,7 +276,7 @@ async function chiTietPhieuNhap(ma) {
 const lichSuNhap = (loc, phanTrang) => repo.lichSuNhap(loc, phanTrang);
 
 module.exports = {
-  xemCongThuc, datCongThuc, taoPhieuNhap, chiTietPhieuNhap, lichSuNhap,
+  xemCongThuc, tatCaCongThuc, GIOI_HAN_CONG_THUC, datCongThuc, taoPhieuNhap, chiTietPhieuNhap, lichSuNhap,
   tinhNhuCau, tinhThieu, truKho, traKho,
   layNguyenLieu, taoNguyenLieu, suaNguyenLieu, xoaNguyenLieu, danhSachNguyenLieu, tonKho,
   layNcc, taoNcc, suaNcc, xoaNcc, danhSachNcc,

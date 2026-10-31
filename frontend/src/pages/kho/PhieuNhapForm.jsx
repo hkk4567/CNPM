@@ -1,9 +1,9 @@
 // KHO-04: form lập phiếu nhập. Lưu thì tồn kho các nguyên liệu được cộng ngay (backend làm trong một transaction).
 import { useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useDong } from '../../hooks/useBangNho.js';
 import { useToast } from '../../components/Toast.jsx';
 import Truong from '../../components/Truong.jsx';
-import { dsNcc, dsNguyenLieu, taoPhieuNhap } from '../../api/kho.api.js';
+import { nguonNccBang, nguonNguyenLieuBang, taoPhieuNhap } from '../../api/kho.api.js';
 import { soThuong, tien } from '../../utils/format.js';
 import { loiTheoTruong, thongBaoLoi } from '../../utils/loi.js';
 
@@ -12,8 +12,8 @@ const thanhTien = d => Math.round((Number(d.sl) || 0) * (Number(d.gia) || 0));
 
 export default function PhieuNhapForm({ goiYMa = [], onXong }) {
   const { thongBao } = useToast();
-  const ncc = useApi(async () => (await dsNcc({ moi_trang: 100 })).data, []);
-  const nl = useApi(async () => (await dsNguyenLieu({ moi_trang: 100 })).data, []);
+  const ncc = useDong(nguonNccBang);
+  const nl = useDong(nguonNguyenLieuBang);
   const [maNcc, setMaNcc] = useState('');
   const [ngay, setNgay] = useState('');
   const [dong, setDong] = useState(() => (goiYMa.length ? goiYMa.map(m => ({ ma: String(m), sl: '', gia: '' })) : [{ ma: '', sl: '', gia: '' }]));

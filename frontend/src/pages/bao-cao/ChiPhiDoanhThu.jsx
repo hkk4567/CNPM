@@ -1,7 +1,7 @@
 // BC-05 chi phí nhập hàng so với doanh thu theo kỳ: hai chuỗi trên CÙNG một trục (không dùng hai trục), cột ghép đôi + bảng có chênh lệch.
 // Kỳ chỉ có nhập hàng hoặc chỉ có bán hàng vẫn xuất hiện; chênh lệch có thể âm.
-import { useApi } from '../../hooks/useApi.js';
-import { chiPhiVsDoanhThu } from '../../api/bao-cao.api.js';
+import { useNguon } from '../../hooks/useApi.js';
+import { nguonChiPhiVsDoanhThu } from '../../api/bao-cao.api.js';
 import { BangSo, ChiSo, CotChart, MAU, TheBieuDo } from '../../components/BieuDo.jsx';
 import { dauTien, dayDuKy, kyHienTai, nhanKy, nhanKyDai, tien } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
@@ -11,7 +11,7 @@ const CHUOI = [{ ten: 'Doanh thu', mau: MAU.doanhThu }, { ten: 'Chi phí nhập 
 
 export default function ChiPhiDoanhThu({ loc }) {
   const { nhom } = loc;
-  const bc = useApi(() => chiPhiVsDoanhThu({ tu_ngay: loc.tu_ngay, den_ngay: loc.den_ngay, nhom }), [loc.tu_ngay, loc.den_ngay, nhom]);
+  const bc = useNguon(nguonChiPhiVsDoanhThu(loc));
   const goc = bc.data ?? [];
   const theoKy = new Map(goc.map(r => [r.ky, r]));
   const dsKy = dayDuKy(nhom, loc.tu_ngay, loc.den_ngay);

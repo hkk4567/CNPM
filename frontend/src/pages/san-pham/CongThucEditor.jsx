@@ -1,14 +1,21 @@
 // Công thức của một sản phẩm: xem và sửa (đặt lại toàn bộ danh sách nguyên liệu). Mảng rỗng = xóa công thức.
 import { useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useApi, useNguon } from '../../hooks/useApi.js';
 import { useToast } from '../../components/Toast.jsx';
-import { xemCongThuc, datCongThuc } from '../../api/san-pham.api.js';
+import { xemCongThuc, datCongThuc, nguonCongThuc } from '../../api/san-pham.api.js';
 import { soThuong } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
 export default function CongThucEditor({ maSanPham, nguyenLieu, onDaDoi }) {
   const { thongBao } = useToast();
-  const ct = useApi(() => xemCongThuc(maSanPham), [maSanPham]);
+  // Mọi công thức nằm trong MỘT mục cache dùng chung: đổi sang sản phẩm khác chỉ tra cục bộ, không gọi máy chủ.
+  const tatCa = useNguon(nguonCongThuc);
+  // Chỉ khi backend báo bảng quá lớn (da_du = false) mới quay về xem từng sản phẩm.
+  const quayVe = tatCa.data?.daDu === false;
+  const rieng = useApi(() => xemCongThuc(maSanPham), [maSanPham], { bat: quayVe });
+  const ct = quayVe
+    ? rieng
+    : { data: tatCa.data && { nguyen_lieu: tatCa.data.theoSp[maSanPham] ?? [] }, loading: tatCa.loading, error: tatCa.error, reload: tatCa.reload };
   const [dong, setDong] = useState(null); // null = đang xem; mảng = đang sửa
   const [loi, setLoi] = useState('');
   const [ban, setBan] = useState(false);
@@ -34,7 +41,7 @@ export default function CongThucEditor({ maSanPham, nguyenLieu, onDaDoi }) {
       await datCongThuc(maSanPham, dong.map(d => ({ ma_nguyen_lieu: Number(d.ma), dinh_luong: Number(d.dl) })));
       thongBao('Đã lưu công thức');
       setDong(null);
-      await ct.reload();
+      if (quayVe) await rieng.reload();   // đường chính: datCongThuc đã làm cũ nhãn CONG_THUC nên mục chung tự tải lại, không gọi thêm
       onDaDoi?.();
     } catch (e) { setLoi(thongBaoLoi(e)); } finally { setBan(false); }
   }

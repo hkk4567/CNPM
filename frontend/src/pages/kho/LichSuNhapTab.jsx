@@ -1,18 +1,19 @@
 // KHO-05: lịch sử nhập (lọc theo ngày, nhà cung cấp), xem chi tiết một phiếu, và nút Lập phiếu nhập (KHO-04).
 import { useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useNguon } from '../../hooks/useApi.js';
+import { useDong } from '../../hooks/useBangNho.js';
 import DataTable from '../../components/DataTable.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import Dialog from '../../components/Dialog.jsx';
 import PhieuNhapForm from './PhieuNhapForm.jsx';
-import { dsPhieuNhap, dsNcc, chiTietPhieuNhap } from '../../api/kho.api.js';
+import { nguonPhieuNhap, nguonNccBang, nguonChiTietPhieuNhap } from '../../api/kho.api.js';
 import { ngayGio, soThuong, tien } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
 const MOI_TRANG = 10;
 
 function ChiTiet({ ma, onDong }) {
-  const ct = useApi(() => chiTietPhieuNhap(ma), [ma]);
+  const ct = useNguon(nguonChiTietPhieuNhap(ma));
   const p = ct.data;
   return (
     <Dialog tieuDe={`Phiếu nhập #${ma}`} onDong={onDong} rong>
@@ -41,8 +42,8 @@ export default function LichSuNhapTab() {
   const [loc, setLoc] = useState({ tu_ngay: '', den_ngay: '', ma_ncc: '', trang: 1 });
   const [xem, setXem] = useState(null);
   const [lap, setLap] = useState(false);
-  const ncc = useApi(async () => (await dsNcc({ moi_trang: 100 })).data, []);
-  const ds = useApi(() => dsPhieuNhap({ ...loc, moi_trang: MOI_TRANG }), [loc.tu_ngay, loc.den_ngay, loc.ma_ncc, loc.trang]);
+  const ncc = useDong(nguonNccBang);
+  const ds = useNguon(nguonPhieuNhap({ ...loc, moi_trang: MOI_TRANG }));
   const dong = ds.data?.data ?? [];
   const tong = ds.data?.tong_so_ban_ghi ?? 0;
   const doi = k => e => setLoc(l => ({ ...l, [k]: e.target.value, trang: 1 }));

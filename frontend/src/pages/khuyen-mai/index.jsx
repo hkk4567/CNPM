@@ -1,11 +1,12 @@
 // Màn Khuyến mãi (KM-01..KM-07): bảng + bộ lọc + panel thêm/sửa/sản phẩm/hiệu quả.
 import { useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useNguon } from '../../hooks/useApi.js';
+import { useDong } from '../../hooks/useBangNho.js';
 import DataTable from '../../components/DataTable.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import KhuyenMaiPanel from './KhuyenMaiPanel.jsx';
-import { dsKhuyenMai } from '../../api/khuyen-mai.api.js';
-import { dsSanPham } from '../../api/san-pham.api.js';
+import { nguonKhuyenMai } from '../../api/khuyen-mai.api.js';
+import { nguonSanPhamBang } from '../../api/san-pham.api.js';
 import { ngayGioNgan, soThuong, tien } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
@@ -19,8 +20,8 @@ const TRANG_THAI = {
 export default function KhuyenMai() {
   const [loc, setLoc] = useState({ trang_thai: '', ma_san_pham: '', trang: 1 });
   const [chon, setChon] = useState(null); // null | 'them' | mã khuyến mãi
-  const ds = useApi(() => dsKhuyenMai({ ...loc, moi_trang: MOI_TRANG }), [loc.trang_thai, loc.ma_san_pham, loc.trang]);
-  const sp = useApi(async () => (await dsSanPham({ moi_trang: 100 })).data, []);
+  const ds = useNguon(nguonKhuyenMai({ ...loc, moi_trang: MOI_TRANG }));
+  const sp = useDong(nguonSanPhamBang);
   const tatCaSp = sp.data ?? [];
 
   const dong = (ds.data?.data ?? []).map(d => ({ ...d, __mo: d.trang_thai === 'het_han' }));

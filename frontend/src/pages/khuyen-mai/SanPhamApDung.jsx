@@ -1,14 +1,14 @@
 // KM-04, KM-05: sản phẩm đang được hưởng khuyến mãi; thêm bằng ô chọn, gỡ bằng nút ×. Sản phẩm ngừng bán vẫn gán được.
 import { useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useNguon } from '../../hooks/useApi.js';
 import { useToast } from '../../components/Toast.jsx';
-import { chiTietKhuyenMai, themSanPhamKm, goSanPhamKm } from '../../api/khuyen-mai.api.js';
+import { nguonChiTietKhuyenMai, themSanPhamKm, goSanPhamKm } from '../../api/khuyen-mai.api.js';
 import { tien } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
 export default function SanPhamApDung({ ma, tatCaSanPham, onDoi }) {
   const { thongBao } = useToast();
-  const ct = useApi(() => chiTietKhuyenMai(ma), [ma]);
+  const ct = useNguon(nguonChiTietKhuyenMai(ma));
   const [them, setThem] = useState('');
   const [loi, setLoi] = useState('');
   const [ban, setBan] = useState(false);

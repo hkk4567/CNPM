@@ -68,6 +68,7 @@ await trang.route('**/api/**', route => {
     const q = u.searchParams.get('tu_khoa') || ''; const ds = sp.filter(s => s.ten_san_pham.toLowerCase().includes(q.toLowerCase()));
     return json(route, { ok: true, data: ds, tong_so_ban_ghi: ds.length, trang: 1, moi_trang: 10 });
   }
+  if (p === '/kho/cong-thuc') return json(route, { ok: true, data: { da_du: true, cong_thuc: [{ ma_san_pham: 2, nguyen_lieu: [{ ma_nguyen_lieu: 1, ten_nguyen_lieu: 'Cà phê bột', don_vi_tinh: 'g', dinh_luong: '15.000' }, { ma_nguyen_lieu: 2, ten_nguyen_lieu: 'Sữa đặc', don_vi_tinh: 'g', dinh_luong: '30.000' }] }] } });   // Bước 5b: mọi công thức một lần
   if (p.startsWith('/kho/cong-thuc/')) return json(route, { ok: true, data: { ma_san_pham: 2, ten_san_pham: 'Cà phê sữa', nguyen_lieu: [{ ma_nguyen_lieu: 1, ten_nguyen_lieu: 'Cà phê bột', don_vi_tinh: 'g', dinh_luong: '15.000' }, { ma_nguyen_lieu: 2, ten_nguyen_lieu: 'Sữa đặc', don_vi_tinh: 'g', dinh_luong: '30.000' }] } });
   if (p === '/kho/nguyen-lieu') return json(route, { ok: true, data: nlKho, tong_so_ban_ghi: nlKho.length, trang: 1, moi_trang: 100 });
   if (p === '/kho/nha-cung-cap') return json(route, { ok: true, data: nccKho, tong_so_ban_ghi: nccKho.length, trang: 1, moi_trang: 100 });
@@ -437,7 +438,8 @@ await trang.waitForTimeout(300);
 kiemTra(hdLoc.ngay === cong(homNayStr, -1) && await trang.getByRole('button', { name: 'Hôm nay' }).count() === 1, 'Hóa đơn: lùi một ngày gửi ngay hôm qua, hiện nút Hôm nay');
 await trang.getByRole('button', { name: 'Hôm nay' }).click();
 await trang.waitForTimeout(300);
-kiemTra(hdLoc.ngay === homNayStr, 'Hóa đơn: nút Hôm nay quay lại hôm nay');
+// Bước 4: hôm nay đã xem trong TTL nên được dùng lại từ cache (không gửi request mới) -> kiểm bằng ngày đang hiển thị, không bằng request cuối
+kiemTra(await trang.locator('#hd-ngay').inputValue() === homNayStr && await trang.getByRole('button', { name: 'Hôm nay' }).count() === 0, 'Hóa đơn: nút Hôm nay quay lại hôm nay');
 await bangHd.locator('tbody tr').first().click();
 await trang.getByRole('complementary', { name: 'Chi tiết hóa đơn' }).getByText('Hóa đơn #1').waitFor();
 const pnHd = await trang.getByRole('complementary', { name: 'Chi tiết hóa đơn' }).innerText();

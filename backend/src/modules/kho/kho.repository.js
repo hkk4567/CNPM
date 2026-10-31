@@ -28,8 +28,7 @@ async function congTon(maNguyenLieu, soLuong, conn) {
 
 // ---------- KHO-01 nguyên liệu ----------
 const COT_NL = 'ma_nguyen_lieu, ten_nguyen_lieu, don_vi_tinh, so_luong_ton, muc_ton_toi_thieu';
-const escapeLike = x => x.replace(/[\\%_]/g, '\\$&');
-const mauLike = tuKhoa => `%${escapeLike(tuKhoa)}%`;
+const { mauLike, khongD } = require('../../utils/tim-kiem');   // tìm không phân biệt dấu VÀ đ/d
 
 async function timNguyenLieu(ma, conn = pool) {
   const [rows] = await conn.query(`SELECT ${COT_NL} FROM NguyenLieu WHERE ma_nguyen_lieu = ?`, [ma]);
@@ -67,7 +66,7 @@ async function nguyenLieuDangDung(ma, conn = pool) {
 }
 
 async function danhSachNguyenLieu(tuKhoa, { limit, offset }, conn = pool) {
-  const dk = tuKhoa ? 'WHERE ten_nguyen_lieu LIKE ?' : '';
+  const dk = tuKhoa ? `WHERE ${khongD('ten_nguyen_lieu')} LIKE ?` : '';
   const tham = tuKhoa ? [mauLike(tuKhoa)] : [];
   const [[{ tong }]] = await conn.query(`SELECT COUNT(*) AS tong FROM NguyenLieu ${dk}`, tham);
   const [rows] = await conn.query(
@@ -79,7 +78,7 @@ async function danhSachNguyenLieu(tuKhoa, { limit, offset }, conn = pool) {
 async function tonKho({ chiSapHet, tuKhoa }, conn = pool) {
   const dk = []; const tham = [];
   if (chiSapHet) dk.push('so_luong_ton <= muc_ton_toi_thieu');
-  if (tuKhoa) { dk.push('ten_nguyen_lieu LIKE ?'); tham.push(mauLike(tuKhoa)); }
+  if (tuKhoa) { dk.push(`${khongD('ten_nguyen_lieu')} LIKE ?`); tham.push(mauLike(tuKhoa)); }
   const [rows] = await conn.query(
     `SELECT ${COT_NL}, (so_luong_ton <= muc_ton_toi_thieu) AS sap_het FROM NguyenLieu
      ${dk.length ? `WHERE ${dk.join(' AND ')}` : ''} ORDER BY sap_het DESC, ten_nguyen_lieu, ma_nguyen_lieu`, tham);
@@ -120,7 +119,7 @@ async function xoaNcc(ma, conn = pool) {
 }
 
 async function danhSachNcc(tuKhoa, { limit, offset }, conn = pool) {
-  const dk = tuKhoa ? 'WHERE ten_ncc LIKE ? OR so_dien_thoai LIKE ?' : '';
+  const dk = tuKhoa ? `WHERE ${khongD('ten_ncc')} LIKE ? OR so_dien_thoai LIKE ?` : '';
   const tham = tuKhoa ? [mauLike(tuKhoa), mauLike(tuKhoa)] : [];
   const [[{ tong }]] = await conn.query(`SELECT COUNT(*) AS tong FROM NhaCungCap ${dk}`, tham);
   const [rows] = await conn.query(`SELECT ${COT_NCC} FROM NhaCungCap ${dk} ORDER BY ma_ncc LIMIT ? OFFSET ?`, [...tham, limit, offset]);
@@ -133,6 +132,14 @@ async function layCongThuc(maSanPham, conn = pool) {
     `SELECT ct.ma_nguyen_lieu, nl.ten_nguyen_lieu, nl.don_vi_tinh, ct.dinh_luong
      FROM CongThuc ct JOIN NguyenLieu nl ON nl.ma_nguyen_lieu = ct.ma_nguyen_lieu
      WHERE ct.ma_san_pham = ? ORDER BY ct.ma_nguyen_lieu`, [maSanPham]);
+  return rows;
+}
+// Toàn bộ công thức của mọi sản phẩm trong MỘT truy vấn (cùng cột và thứ tự với layCongThuc, chỉ bỏ điều kiện theo sản phẩm). `gioiHan` chặn bảng quá lớn.
+async function layTatCaCongThuc(gioiHan, conn = pool) {
+  const [rows] = await conn.query(
+    `SELECT ct.ma_san_pham, ct.ma_nguyen_lieu, nl.ten_nguyen_lieu, nl.don_vi_tinh, ct.dinh_luong
+     FROM CongThuc ct JOIN NguyenLieu nl ON nl.ma_nguyen_lieu = ct.ma_nguyen_lieu
+     ORDER BY ct.ma_san_pham, ct.ma_nguyen_lieu LIMIT ?`, [gioiHan]);
   return rows;
 }
 async function xoaCongThuc(maSanPham, conn) {
@@ -188,7 +195,7 @@ async function lichSuNhap({ tu_ngay, den_ngay, ma_ncc }, { limit, offset }, conn
 }
 
 module.exports = {
-  layCongThuc, xoaCongThuc, themCongThuc,
+  layCongThuc, layTatCaCongThuc, xoaCongThuc, themCongThuc,
   khoaNccDeLapPhieu, taoPhieuNhap, themChiTietNhap, timPhieuNhap, layChiTietNhap, lichSuNhap,
   layCongThucVaTon, khoaNguyenLieu, truTon, congTon,
   timNguyenLieu, khoaMotNguyenLieu, taoNguyenLieu, suaNguyenLieu, xoaNguyenLieu, nguyenLieuDangDung, danhSachNguyenLieu, tonKho,

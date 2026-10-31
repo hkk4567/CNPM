@@ -1,12 +1,15 @@
 // NS-07 lịch tuần dạng lưới (hàng = ca, cột = 7 ngày), NS-05 xếp lịch (nút + trong ô hoặc nút "Xếp lịch"), NS-06 gỡ phân công (nút × trên tên).
 import { useMemo, useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useNguon } from '../../hooks/useApi.js';
+import { useDong } from '../../hooks/useBangNho.js';
 import { useToast } from '../../components/Toast.jsx';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import XepLichDialog from './XepLichDialog.jsx';
-import { dsCa, dsNhanVien, goPhanCong, lichTuan } from '../../api/nhan-su.api.js';
+import { nguonCa, nguonNhanVienBang, nguonLichTuan, goPhanCong } from '../../api/nhan-su.api.js';
 import { THU_NGAN, congNgay, gioNgan, homNay, ngayNganGon, thuHaiCua } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
+
+const dangLam = r => r.trang_thai === 'dang_lam';   // hàm ổn định để useDong không tính lại
 
 export default function LichTuan() {
   const { thongBao } = useToast();
@@ -17,9 +20,9 @@ export default function LichTuan() {
   const [go, setGo] = useState(null);     // phân công đang hỏi gỡ
   const [ban, setBan] = useState(false);
 
-  const tuan = useApi(() => lichTuan({ tu_ngay: tuNgay, ma_nhan_vien: maNv }), [tuNgay, maNv]);
-  const ca = useApi(() => dsCa(), []);
-  const nv = useApi(async () => (await dsNhanVien({ trang_thai: 'dang_lam', moi_trang: 100 })).data, []);
+  const tuan = useNguon(nguonLichTuan({ tu_ngay: tuNgay, ma_nhan_vien: maNv }));
+  const ca = useNguon(nguonCa);
+  const nv = useDong(nguonNhanVienBang, dangLam);
 
   const ngay = useMemo(() => Array.from({ length: 7 }, (_, i) => congNgay(tuNgay, i)), [tuNgay]);
   const o = useMemo(() => {

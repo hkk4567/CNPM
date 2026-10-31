@@ -3,7 +3,7 @@ const pool = require('../../config/db');
 const { dieuKienNgay } = require('../../utils/loc-ngay');
 
 const COT = 'ma_khach_hang, ten_khach_hang, so_dien_thoai, diem_tich_luy';
-const escapeLike = s => s.replace(/[\\%_]/g, '\\$&');
+const { mauLike, khongD } = require('../../utils/tim-kiem');   // tìm không phân biệt dấu VÀ đ/d
 
 async function timTheoMa(ma, conn = pool) {
   const [rows] = await conn.query(`SELECT ${COT} FROM KhachHang WHERE ma_khach_hang = ?`, [ma]);
@@ -34,9 +34,9 @@ async function sua(ma, truong, conn = pool) {
 
 // KH-03: tên hoặc SĐT chứa từ khóa (không phân biệt dấu/hoa thường nhờ collation), tối đa `gioiHan` kết quả
 async function tim(tuKhoa, gioiHan, conn = pool) {
-  const mau = `%${escapeLike(tuKhoa)}%`;
+  const mau = mauLike(tuKhoa);
   const [rows] = await conn.query(
-    `SELECT ${COT} FROM KhachHang WHERE ten_khach_hang LIKE ? OR so_dien_thoai LIKE ?
+    `SELECT ${COT} FROM KhachHang WHERE ${khongD('ten_khach_hang')} LIKE ? OR so_dien_thoai LIKE ?
      ORDER BY ten_khach_hang, ma_khach_hang LIMIT ?`, [mau, mau, gioiHan]);
   return rows;
 }

@@ -1,7 +1,7 @@
 // BC-01 doanh thu theo ngày/tuần/tháng: dải 3 số liệu, biểu đồ cột (+ bảng) và khung "Bán chạy nhất" (BC-02, top 5 cùng khoảng ngày).
 import { Link } from 'react-router-dom';
-import { useApi } from '../../hooks/useApi.js';
-import { doanhThu, sanPhamBanChay } from '../../api/bao-cao.api.js';
+import { useNguon } from '../../hooks/useApi.js';
+import { nguonDoanhThu, nguonBanChay } from '../../api/bao-cao.api.js';
 import { BangSo, ChiSo, CotChart, MAU, TheBieuDo } from '../../components/BieuDo.jsx';
 import { dayDuKy, kyHienTai, nhanKy, nhanKyDai, soThuong, tien, tienGon } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
@@ -10,8 +10,8 @@ const TEN_NHOM = { ngay: 'ngày', tuan: 'tuần', thang: 'tháng' };
 
 export default function DoanhThu({ loc }) {
   const { nhom } = loc;
-  const bc = useApi(() => doanhThu({ tu_ngay: loc.tu_ngay, den_ngay: loc.den_ngay, nhom }), [loc.tu_ngay, loc.den_ngay, nhom]);
-  const top = useApi(() => sanPhamBanChay({ tu_ngay: loc.tu_ngay, den_ngay: loc.den_ngay, top: 5 }), [loc.tu_ngay, loc.den_ngay]);
+  const bc = useNguon(nguonDoanhThu(loc));
+  const top = useNguon(nguonBanChay(loc, 5));
 
   const goc = bc.data ?? [];
   const theoKy = new Map(goc.map(r => [r.ky, r]));

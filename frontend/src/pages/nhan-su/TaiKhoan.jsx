@@ -1,7 +1,7 @@
 // Màn Tài khoản và quyền (chỉ admin): đổi quyền truy cập và đặt lại mật khẩu (NS-02). Tạo tài khoản đi cùng "Thêm nhân viên" (NS-01).
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useApi } from '../../hooks/useApi.js';
+import { useBangNho } from '../../hooks/useBangNho.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useToast } from '../../components/Toast.jsx';
 import DataTable from '../../components/DataTable.jsx';
@@ -9,7 +9,7 @@ import Pagination from '../../components/Pagination.jsx';
 import Icon from '../../components/Icon.jsx';
 import Truong from '../../components/Truong.jsx';
 import { kiemTraMatKhau } from './NhanVienPanel.jsx';
-import { dsNhanVien, suaNhanVien } from '../../api/nhan-su.api.js';
+import { nguonNhanVienBang, nguonNhanVienMayChu, suaNhanVien } from '../../api/nhan-su.api.js';
 import { TEN_QUYEN } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
@@ -75,10 +75,9 @@ function Panel({ tk, onDaLuu, onDong }) {
 
 export default function TaiKhoan() {
   const [o, setO] = useState('');
-  const [loc, setLoc] = useState({ tu_khoa: '', quyen_truy_cap: '', trang: 1 });
+  const [loc, setLoc] = useState({ quyen_truy_cap: '' });
   const [chon, setChon] = useState(null);
-  useEffect(() => { const t = setTimeout(() => setLoc(l => (l.tu_khoa === o.trim() ? l : { ...l, tu_khoa: o.trim(), trang: 1 })), 300); return () => clearTimeout(t); }, [o]);
-  const ds = useApi(() => dsNhanVien({ ...loc, moi_trang: MOI_TRANG }), [loc.tu_khoa, loc.quyen_truy_cap, loc.trang]);
+  const ds = useBangNho({ bang: nguonNhanVienBang, mayChu: nguonNhanVienMayChu, tim: o, boLoc: loc, truongTim: ['ho_ten', 'so_dien_thoai', 'ten_dang_nhap'], moiTrang: MOI_TRANG });
   const dong = (ds.data?.data ?? []).map(d => ({ ...d, __mo: d.trang_thai === 'nghi_viec' }));
   const tong = ds.data?.tong_so_ban_ghi ?? 0;
   const maChon = chon?.ma_nhan_vien ?? null;
@@ -113,7 +112,7 @@ export default function TaiKhoan() {
         </div>
         <div>
           <label htmlFor="tk-q" className="sr-only">Quyền</label>
-          <select id="tk-q" className="o-nhap" value={loc.quyen_truy_cap} onChange={e => setLoc(l => ({ ...l, quyen_truy_cap: e.target.value, trang: 1 }))}>
+          <select id="tk-q" className="o-nhap" value={loc.quyen_truy_cap} onChange={e => setLoc(l => ({ ...l, quyen_truy_cap: e.target.value }))}>
             <option value="">Mọi quyền</option>
             {Object.entries(TEN_QUYEN).map(([v, t]) => <option key={v} value={v}>{t}</option>)}
           </select>
@@ -126,7 +125,7 @@ export default function TaiKhoan() {
         <div className="the chinh">
           <DataTable tenBang="Danh sách tài khoản" cot={cot} dong={dong} khoaDong="ma_nhan_vien" dangChon={maChon} dangTai={ds.loading}
                      onChonDong={d => (d.ma_tai_khoan ? setChon(d) : setChon(null))} trong="Không có tài khoản nào khớp bộ lọc" />
-          <Pagination trang={loc.trang} moiTrang={MOI_TRANG} tong={tong} onDoi={t => setLoc(l => ({ ...l, trang: t }))} />
+          <Pagination trang={ds.trang} moiTrang={MOI_TRANG} tong={tong} onDoi={ds.doiTrang} />
         </div>
         {tkChon
           ? <Panel key={maChon} tk={tkChon} onDong={() => setChon(null)} onDaLuu={async kq => { await ds.reload(); setChon(kq); }} />

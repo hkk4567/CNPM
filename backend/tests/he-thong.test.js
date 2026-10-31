@@ -98,7 +98,11 @@ test('endpoint GET /api/he-thong/trang-an: cần đăng nhập, trả danh sách
 
   const trong = await request(app).get('/api/he-thong/trang-an').set('Authorization', 'Bearer tot');
   assert.equal(trong.status, 200);
-  assert.deepEqual(trong.body, { ok: true, data: { trang_an: {} } });
+  assert.equal(trong.body.ok, true);
+  assert.deepEqual(trong.body.data.trang_an, {});
+  // Bước 5: phản hồi kèm phien_ban (xem tests/phien-ban.test.js); thêm trường, không đổi trang_an
+  assert.equal(typeof trong.body.data.phien_ban.may_chu, 'string');
+  assert.deepEqual(Object.keys(trong.body.data).sort(), ['phien_ban', 'trang_an']);
 
   service.an(['nhan-vien'], 'Đang cập nhật');
   const co = await request(app).get('/api/he-thong/trang-an').set('Authorization', 'Bearer tot');

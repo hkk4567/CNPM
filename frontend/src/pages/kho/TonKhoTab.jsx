@@ -1,11 +1,12 @@
 // KHO-06: tồn kho + cảnh báo sắp hết, kèm form Lập phiếu nhập bên phải (KHO-04).
-import { useEffect, useState } from 'react';
-import { useApi } from '../../hooks/useApi.js';
+import { useMemo, useState } from 'react';
+import { useNguon } from '../../hooks/useApi.js';
 import DataTable from '../../components/DataTable.jsx';
 import Icon from '../../components/Icon.jsx';
 import PhieuNhapForm from './PhieuNhapForm.jsx';
-import { dsTonKho } from '../../api/kho.api.js';
+import { nguonTonKho } from '../../api/kho.api.js';
 import { soThuong } from '../../utils/format.js';
+import { chuanHoa, khopTuKhoa } from '../../utils/tim-kiem.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
 // Thanh mức tồn: vạch đen = mức tối thiểu; thang đo = max(6 x tối thiểu, tồn) để mọi dòng so sánh được
@@ -22,16 +23,19 @@ function ThanhTon({ ton, toiThieu, sapHet }) {
 
 export default function TonKhoTab() {
   const [tim, setTim] = useState('');
-  const [tuKhoa, setTuKhoa] = useState('');
   const [chiSapHet, setChiSapHet] = useState(false);
   const [goiY, setGoiY] = useState({ lan: 0, ma: [] }); // bấm "Lập phiếu nhập" ở cảnh báo: điền sẵn các nguyên liệu sắp hết
 
-  useEffect(() => { const t = setTimeout(() => setTuKhoa(tim.trim()), 300); return () => clearTimeout(t); }, [tim]);
-
-  const tk = useApi(() => dsTonKho({ tu_khoa: tuKhoa, chi_sap_het: chiSapHet ? 'true' : undefined }), [tuKhoa, chiSapHet]);
-  const canhBao = useApi(() => dsTonKho({ chi_sap_het: 'true' }), []); // cảnh báo luôn tính trên toàn kho, không phụ thuộc bộ lọc
-  const dong = (tk.data ?? []).map(r => ({ ...r, ton: Number(r.so_luong_ton), toiThieu: Number(r.muc_ton_toi_thieu) }));
-  const sapHet = canhBao.data ?? [];
+  // Toàn kho (backend không phân trang) nằm trong MỘT mục cache: ô tìm kiếm, cờ "chỉ sắp hết" và cảnh báo đều lọc cục bộ -> gõ phím = 0 request.
+  // Cảnh báo luôn tính trên toàn kho, không phụ thuộc bộ lọc.
+  const tatCa = useNguon(nguonTonKho);
+  const dong = useMemo(() => {
+    const k = chuanHoa(tim.trim());
+    return (tatCa.data ?? [])
+      .filter(r => (!chiSapHet || r.sap_het) && khopTuKhoa(r, ['ten_nguyen_lieu'], k))
+      .map(r => ({ ...r, ton: Number(r.so_luong_ton), toiThieu: Number(r.muc_ton_toi_thieu) }));
+  }, [tatCa.data, tim, chiSapHet]);
+  const sapHet = (tatCa.data ?? []).filter(r => r.sap_het);
 
   const cot = [
     { khoa: 'ten_nguyen_lieu', tieuDe: 'Nguyên liệu', hienThi: d => <strong>{d.ten_nguyen_lieu}</strong> },
@@ -54,7 +58,7 @@ export default function TonKhoTab() {
           <button type="button" className="btn btn-canh-bao" onClick={() => setGoiY(g => ({ lan: g.lan + 1, ma: sapHet.map(s => s.ma_nguyen_lieu) }))}>Lập phiếu nhập</button>
         </div>
       )}
-      {(tk.error || canhBao.error) && <div className="banner banner-loi" role="alert">{thongBaoLoi(tk.error || canhBao.error)}</div>}
+      {tatCa.error && <div className="banner banner-loi" role="alert">{thongBaoLoi(tatCa.error)}</div>}
 
       <div className="bo-loc">
         <div className="o-tim">
@@ -67,12 +71,12 @@ export default function TonKhoTab() {
 
       <div className="hai-cot">
         <div className="the chinh">
-          <DataTable tenBang="Tồn kho" cot={cot} dong={dong.map(d => ({ ...d, __canhBao: d.sap_het }))} khoaDong="ma_nguyen_lieu" dangTai={tk.loading} trong="Không có nguyên liệu nào" />
+          <DataTable tenBang="Tồn kho" cot={cot} dong={dong.map(d => ({ ...d, __canhBao: d.sap_het }))} khoaDong="ma_nguyen_lieu" dangTai={tatCa.loading} trong="Không có nguyên liệu nào" />
           <p className="chu-thich">Vạch đen trên thanh là mức tối thiểu. Nguyên liệu sắp hết luôn xếp đầu bảng.</p>
         </div>
         <section className="the panel" aria-label="Lập phiếu nhập">
           <h2>Lập phiếu nhập</h2>
-          <PhieuNhapForm key={goiY.lan} goiYMa={goiY.ma} onXong={() => { tk.reload(); canhBao.reload(); }} />
+          <PhieuNhapForm key={goiY.lan} goiYMa={goiY.ma} onXong={() => tatCa.reload()} />
         </section>
       </div>
     </>
