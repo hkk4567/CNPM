@@ -4,11 +4,12 @@ const pool = require('../../config/db');
 const { dieuKienNgay } = require('../../utils/loc-ngay');
 
 const where = dk => (dk.length ? `WHERE ${dk.join(' AND ')}` : '');
-// Biểu thức nhãn kỳ: ngày 'YYYY-MM-DD'; tuần = ngày THỨ HAI đầu tuần 'YYYY-MM-DD'; tháng 'YYYY-MM'.
+// Biểu thức nhãn kỳ: ngày 'YYYY-MM-DD'; tuần = ngày THỨ HAI đầu tuần 'YYYY-MM-DD'; tháng 'YYYY-MM'; quý 'YYYY-Qn' (n = 1..4, sắp xếp chữ cái vẫn đúng thứ tự thời gian).
 const NHAN_KY = {
   ngay: cot => `DATE_FORMAT(${cot}, '%Y-%m-%d')`,
   tuan: cot => `DATE_FORMAT(DATE(${cot}) - INTERVAL WEEKDAY(${cot}) DAY, '%Y-%m-%d')`,
   thang: cot => `DATE_FORMAT(${cot}, '%Y-%m')`,
+  quy: cot => `CONCAT(YEAR(${cot}), '-Q', QUARTER(${cot}))`,
 };
 
 // BC-01
@@ -20,12 +21,14 @@ async function doanhThuTheoKy(loc, nhom, conn = pool) {
   return rows.map(r => ({ ky: r.ky, so_don: Number(r.so_don), doanh_thu: Number(r.doanh_thu) }));
 }
 // BC-02: doanh_thu của dòng = so_luong * don_gia - giam_gia (giam_gia đã là tổng giảm của dòng)
-async function sanPhamBanChay(loc, top, conn = pool) {
+// xep_theo: 'so_luong' (mặc định, như cũ) hoặc 'doanh_thu' (top theo TỔNG THU). Chỉ nhận hai giá trị trong whitelist nên ghép vào ORDER BY an toàn.
+const XEP_SP = { so_luong: 'so_luong DESC, doanh_thu DESC', doanh_thu: 'doanh_thu DESC, so_luong DESC' };
+async function sanPhamBanChay(loc, top, xepTheo = 'so_luong', conn = pool) {
   const { dk, tham } = dieuKienNgay('p.thoi_gian_thanh_toan', loc);
   const [rows] = await conn.query(
     `SELECT s.ma_san_pham, s.ten_san_pham, SUM(c.so_luong) AS so_luong, SUM(c.so_luong * c.don_gia - c.giam_gia) AS doanh_thu
      FROM ChiTietHoaDon c JOIN HoaDonDaThanhToan p ON p.ma_hoa_don = c.ma_hoa_don JOIN SanPham s ON s.ma_san_pham = c.ma_san_pham
-     ${where(dk)} GROUP BY s.ma_san_pham, s.ten_san_pham ORDER BY so_luong DESC, doanh_thu DESC, s.ma_san_pham ASC LIMIT ?`, [...tham, top]);
+     ${where(dk)} GROUP BY s.ma_san_pham, s.ten_san_pham ORDER BY ${XEP_SP[xepTheo]}, s.ma_san_pham ASC LIMIT ?`, [...tham, top]);
   return rows.map(r => ({ ...r, so_luong: Number(r.so_luong), doanh_thu: Number(r.doanh_thu) }));
 }
 // BC-03

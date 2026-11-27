@@ -1,4 +1,4 @@
-// Chi tiết một hóa đơn (POS-11), chỉ xem. Nút "In hóa đơn" in riêng khung này (xem @media print trong index.css).
+// Form phụ (sub form) của Hóa đơn (thứ tự: món → tiền → thông tin chung): chi tiết một hóa đơn (POS-11), chỉ xem; luôn hiện bên phải bảng, không cần nút Chi tiết. Nút "In hóa đơn" in riêng khung này (xem @media print trong index.css).
 import { useNguon } from '../../hooks/useApi.js';
 import { nguonChiTietHoaDon } from '../../api/hoa-don.api.js';
 import { CHIP_TRANG_THAI_HD, PHUONG_THUC, TEN_TRANG_THAI_HD, ngayGioNgan, tien } from '../../utils/format.js';
@@ -12,20 +12,16 @@ export default function HoaDonPanel({ ma, onDong }) {
   return (
     <aside className="the panel panel-hoa-don" aria-label="Chi tiết hóa đơn">
       <div className="hang-dau">
-        <h2>{h ? `Hóa đơn #${h.so_thu_tu}` : 'Hóa đơn'}</h2>
-        <button type="button" className="icon-btn khong-in" style={{ width: 36, height: 36 }} aria-label="Đóng panel" onClick={onDong}>×</button>
+        <div>
+          <h2>{h ? `Hóa đơn #${h.so_thu_tu}` : 'Hóa đơn'}</h2>
+          <span className="goi-y">Mã hóa đơn: {ma}</span>
+        </div>
+        {onDong && <button type="button" className="icon-btn khong-in" style={{ width: 36, height: 36 }} aria-label="Đóng panel" onClick={onDong}>×</button>}
       </div>
       {r.error && <div className="banner banner-loi" role="alert"><span>{thongBaoLoi(r.error)}</span><button type="button" className="link-nut" onClick={r.reload}>Thử lại</button></div>}
       {!h && !r.error && <p className="goi-y">Đang tải…</p>}
       {h && (
         <>
-          <div><span className={`chip ${CHIP_TRANG_THAI_HD[h.trang_thai]}`}>{TEN_TRANG_THAI_HD[h.trang_thai]}</span></div>
-          <dl className="thong-tin">
-            <div><dt>Thời gian</dt><dd>{ngayGioNgan(h.thoi_gian_tao)}</dd></div>
-            <div><dt>Nhân viên</dt><dd>{h.ten_nhan_vien}</dd></div>
-            <div><dt>Khách</dt><dd>{h.ten_khach_hang ?? 'Khách lẻ'}</dd></div>
-            <div><dt>Thanh toán</dt><dd>{h.phuong_thuc_thanh_toan ? PHUONG_THUC[h.phuong_thuc_thanh_toan] ?? h.phuong_thuc_thanh_toan : 'Chưa thanh toán'}</dd></div>
-          </dl>
           <ul className="ds-doc" aria-label="Các món">
             {h.chi_tiet.map(c => (
               <li key={c.ma_chi_tiet}>
@@ -43,6 +39,13 @@ export default function HoaDonPanel({ ma, onDong }) {
             <div><dt>Tiền hàng</dt><dd>{tien(h.tong_tien_hang)}</dd></div>
             {h.tong_giam_gia > 0 && <div><dt>Giảm giá</dt><dd style={{ color: 'var(--ok-fg)' }}>−{tien(h.tong_giam_gia)}</dd></div>}
             <div className="tong"><dt>{daTT ? 'Tổng tiền' : 'Tạm tính'}</dt><dd>{tien(h.tong_tien ?? h.tong_tien_tam_tinh)}</dd></div>
+          </dl>
+          <div><span className={`chip ${CHIP_TRANG_THAI_HD[h.trang_thai]}`}>{TEN_TRANG_THAI_HD[h.trang_thai]}</span></div>
+          <dl className="thong-tin">
+            <div><dt>Thời gian</dt><dd>{ngayGioNgan(h.thoi_gian_tao)}</dd></div>
+            <div><dt>Nhân viên</dt><dd>{h.ten_nhan_vien}</dd></div>
+            <div><dt>Khách</dt><dd>{h.ten_khach_hang ?? 'Khách lẻ'}</dd></div>
+            <div><dt>Thanh toán</dt><dd>{h.phuong_thuc_thanh_toan ? PHUONG_THUC[h.phuong_thuc_thanh_toan] ?? h.phuong_thuc_thanh_toan : 'Chưa thanh toán'}</dd></div>
           </dl>
           <button type="button" className="btn khong-in" onClick={() => window.print()}>In hóa đơn</button>
         </>

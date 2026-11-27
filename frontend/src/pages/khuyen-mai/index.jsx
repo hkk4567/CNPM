@@ -5,6 +5,8 @@ import { useDong } from '../../hooks/useBangNho.js';
 import DataTable from '../../components/DataTable.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import KhuyenMaiPanel from './KhuyenMaiPanel.jsx';
+import KhuyenMaiXem from './KhuyenMaiXem.jsx';
+import { useReChuot } from '../../hooks/useReChuot.js';
 import { nguonKhuyenMai } from '../../api/khuyen-mai.api.js';
 import { nguonSanPhamBang } from '../../api/san-pham.api.js';
 import { ngayGioNgan, soThuong, tien } from '../../utils/format.js';
@@ -21,12 +23,15 @@ export default function KhuyenMai() {
   const [loc, setLoc] = useState({ trang_thai: '', ma_san_pham: '', trang: 1 });
   const [chon, setChon] = useState(null); // null | 'them' | mã khuyến mãi
   const ds = useNguon(nguonKhuyenMai({ ...loc, moi_trang: MOI_TRANG }));
+  const rc = useReChuot();            // xem nhanh khi rê chuột; bấm dòng = ghim (mở panel)
   const sp = useDong(nguonSanPhamBang);
   const tatCaSp = sp.data ?? [];
 
   const dong = (ds.data?.data ?? []).map(d => ({ ...d, __mo: d.trang_thai === 'het_han' }));
   const tong = ds.data?.tong_so_ban_ghi ?? 0;
   const kmDangChon = typeof chon === 'number' ? dong.find(d => d.ma_khuyen_mai === chon) ?? null : null;
+  // Xem nhanh: dòng đang rê chuột (khác dòng đã ghim, còn trên trang, không đang ở form Thêm). Panel sửa chỉ ẩn, không mất dữ liệu đang gõ.
+  const xemRe = chon !== 'them' && rc.re ? dong.find(d => d.ma_khuyen_mai === rc.re.ma_khuyen_mai && d.ma_khuyen_mai !== chon) ?? null : null;
   const doiLoc = k => e => setLoc(l => ({ ...l, [k]: e.target.value, trang: 1 }));
 
   const cot = [
@@ -71,21 +76,26 @@ export default function KhuyenMai() {
 
       {ds.error && <div className="banner banner-loi" role="alert"><span>{thongBaoLoi(ds.error)}</span><button type="button" className="link-nut" onClick={ds.reload}>Thử lại</button></div>}
 
-      <div className="hai-cot">
+      <div className="hai-cot hai-cot-32">
         <div className="the chinh">
-          <DataTable tenBang="Danh sách khuyến mãi" cot={cot} dong={dong} khoaDong="ma_khuyen_mai" dangChon={chon} dangTai={ds.loading}
-                     onChonDong={d => setChon(d.ma_khuyen_mai)} trong="Chưa có khuyến mãi nào khớp bộ lọc" />
+          <DataTable tenBang="Danh sách khuyến mãi" cot={cot} dong={dong} khoaDong="ma_khuyen_mai" dangChon={xemRe?.ma_khuyen_mai ?? chon} dangTai={ds.loading}
+                     onChonDong={d => { rc.xoa(); setChon(d.ma_khuyen_mai); }} onReDong={rc.onReDong} onRoiBang={rc.onRoiBang} trong="Chưa có khuyến mãi nào khớp bộ lọc" />
           <Pagination trang={loc.trang} moiTrang={MOI_TRANG} tong={tong} onDoi={t => setLoc(l => ({ ...l, trang: t }))} />
         </div>
 
-        {chon === null ? (
-          <aside className="the panel panel-rong">Chọn một khuyến mãi trong bảng để sửa, gán sản phẩm hoặc xem hiệu quả, hoặc bấm “Thêm khuyến mãi”.</aside>
-        ) : (chon === 'them' || kmDangChon) && (
-          <KhuyenMaiPanel key={chon} km={chon === 'them' ? null : kmDangChon} tatCaSanPham={tatCaSp}
-                          onDong={() => setChon(null)} onDoi={lamMoi}
-                          onDaLuu={async kq => { await lamMoi(); setChon(kq?.ma_khuyen_mai ?? chon); }}
-                          onDaXoa={async () => { setChon(null); await lamMoi(); }} />
-        )}
+        <div className="cot-phai">
+          {xemRe && <KhuyenMaiXem key={xemRe.ma_khuyen_mai} km={xemRe} trangThai={TRANG_THAI} />}
+          <div hidden={Boolean(xemRe)}>
+            {chon === null ? (
+              <aside className="the panel panel-rong">Chọn một khuyến mãi trong bảng để sửa, gán sản phẩm hoặc xem hiệu quả, hoặc bấm “Thêm khuyến mãi”.</aside>
+            ) : (chon === 'them' || kmDangChon) && (
+              <KhuyenMaiPanel key={chon} km={chon === 'them' ? null : kmDangChon} tatCaSanPham={tatCaSp}
+                              onDong={() => setChon(null)} onDoi={lamMoi}
+                              onDaLuu={async kq => { await lamMoi(); setChon(kq?.ma_khuyen_mai ?? chon); }}
+                              onDaXoa={async () => { setChon(null); await lamMoi(); }} />
+            )}
+          </div>
+        </div>
       </div>
     </>
   );

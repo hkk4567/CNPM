@@ -569,3 +569,78 @@
   - Toàn bộ backend 257/257 trên MariaDB; frontend unit 46/46.
   - CHƯA bao phủ: dữ liệu lưu dạng NFD (đã biết, xem BƯỚC 7); từ khóa quá dài/ký tự emoji; MySQL 8.0 thật (đã thử trên MariaDB 10.11): collation unicode_ci của MySQL 8 giống 10.11 ở các ký tự Việt nhưng bạn nên chạy lại `node scripts/kiem-tra-collation.js` và test này trên máy XAMPP của bạn.
 - KIỂM TRA LẠI TOÀN BỘ từ bản zip giải nén mới (`npm ci`, DB nạp lại từ schema+seed): backend 257/257 (cả `--test-concurrency=1` lẫn `npm test` mặc định song song), frontend unit 46/46, build không cảnh báo, tích hợp 6 bài đạt, smoke 90/90, đo request 10 (khớp Bước 6), collation 2/684 lệch (chỉ dữ liệu NFD). LỖI TÌM RA khi kiểm: `scripts/chay-smoke.sh` bản đã giao còn ghi cứng đường dẫn thư mục tạm của môi trường của tôi nên không chạy được trên máy bạn; đã viết lại tính đường dẫn theo vị trí script (`bash scripts/chay-smoke.sh <nhãn>` từ thư mục gốc dự án) và kiểm trên bản giải nén mới.
+
+
+# ĐỢT YÊU CẦU MỚI (mục 4–8: Main-Sub, thống kê, tìm kiếm nâng cao, Excel, PDF) – làm từng bước, duyệt xong mới sang bước kế
+Kế hoạch: B1 = mục 4 Main-Sub form Hóa đơn | B2 = mục 5 thống kê (khoảng ngày, tháng/quý/năm thu–chi–lợi nhuận, theo nhân viên × năm, theo khách × quý/năm, theo sản phẩm × quý cho giám đốc) | B3 = mục 6 tìm kiếm nâng cao (>, <, >=, <=; khách theo TP.HCM/Hà Nội) | B4 = mục 7 đọc/ghi Excel | B5 = mục 8 xuất PDF hóa đơn/phiếu + báo cáo in ấn.
+
+## Bước 1 – Main-Sub form trang Hóa đơn (mục 4) (đã làm; test giao diện bằng dữ liệu giả)
+- Hiện trạng: trang /hoa-don (Bước 15) ĐÃ là dạng bảng trái + panel phải, bấm hàng là xem, không có nút "Chi tiết". Bước này hoàn thiện cho đúng yêu cầu Main-Sub.
+- Đã sửa (chỉ frontend, KHÔNG đổi backend/CSDL):
+  1. `pages/hoa-don/index.jsx`: sub form LUÔN có nội dung: mặc định chọn sẵn hóa đơn đầu trang; đổi ngày/lọc/sang trang thì chọn lại hóa đơn đầu trang mới. Chọn theo mã (`chonMa`), nếu hóa đơn đã chọn không còn trên trang thì rơi về hóa đơn đầu. Thêm cột **Mã HĐ** (ma_hoa_don); cột cũ đổi tên "Số thứ tự" (so_thu_tu là số thứ tự trong ngày, khác mã hóa đơn).
+  2. `pages/hoa-don/HoaDonPanel.jsx`: hiện "Mã hóa đơn: N" dưới tiêu đề; bỏ nút × đóng (sub form không đóng; prop `onDong` thành tùy chọn nên chỗ khác dùng vẫn được).
+  3. `components/DataTable.jsx` (dùng chung): phím ↑/↓ chuyển sang hàng trước/sau VÀ chọn luôn. Bấm bất kỳ ô nào của hàng đã chọn được từ trước.
+- Test: `scripts/smoke-ui.mjs` thêm 5 phép kiểm Main-Sub (chọn sẵn hóa đơn đầu, có cột Mã HĐ, không có nút Chi tiết, bấm ô bất kỳ, ↑/↓) và sửa 1 phép cũ (trước đây dựa vào "request cuối cùng" hdMo; nay chi tiết được tự chọn và lấy từ cache nên kiểm theo "Mã hóa đơn: 21" đang hiển thị). Kết quả: smoke 94/94, unit frontend 46/46, build qua. Chạy lại: `bash scripts/chay-smoke.sh buoc1`.
+- Giới hạn: chưa xem bằng mắt ảnh chụp mới (chỉ test tự động); chưa chạy với backend/MySQL thật.
+
+## Bước 1b – Chỉnh Main-Sub Hóa đơn theo góp ý (đã làm; test giao diện bằng dữ liệu giả)
+- Yêu cầu: (1) rê chuột vào dòng nào cũng hiện chi tiết; (2) bảng hóa đơn đúng 4 cột theo thứ tự: Mã hóa đơn, Ngày tạo, Tổng tiền, Trạng thái; (3) trong chi tiết, thông tin sản phẩm đứng trước thông tin khác; (4) danh sách 3/5, chi tiết 2/5.
+- Làm (chỉ frontend):
+  1. `pages/hoa-don/index.jsx`: cột = Mã hóa đơn | Ngày tạo (dd/mm/yyyy hh:mm) | Tổng tiền | Trạng thái (bỏ cột Số thứ tự, Nhân viên, Khách, phương thức; các thông tin đó nằm trong chi tiết). Thứ tự ưu tiên của sub form: hóa đơn đang rê chuột > hóa đơn đã bấm chọn > hóa đơn đầu trang. Rê chuột đổi sau 120 ms (lướt nhanh không gọi API liên tục; chi tiết dùng cache TTL 15 giây); rời bảng thì về hóa đơn đã chọn; bấm một dòng = "ghim" hóa đơn đó.
+  2. `components/DataTable.jsx` (dùng chung): thêm props tùy chọn `onReDong(dòng)` và `onRoiBang()`; trang khác không truyền thì không đổi.
+  3. `pages/hoa-don/HoaDonPanel.jsx`: thứ tự mới: tiêu đề + Mã hóa đơn → danh sách món (số lượng × tên, đơn giá, ghi chú, khuyến mãi, thành tiền) → tiền hàng / giảm giá / tổng → trạng thái + thời gian, nhân viên, khách, thanh toán → nút In.
+  4. `styles/index.css`: `.hai-cot-hd` chia theo `calc((100% - 24px) * 3/5)` và `* 2/5` (đo thực tế đúng 1,50). Lần đầu dùng `flex: 3 / flex: 2` bị lệch (đo 1,33) vì padding làm sai phép chia của flex nên đổi sang độ rộng cố định. Dưới 900px xếp dọc.
+- Test: smoke-ui thêm kiểm tra tiêu đề 4 cột đúng thứ tự, món đứng trước tiền và thông tin chung, tỷ lệ 3:2 (sai số 0,05), rê chuột (nth 1 và 3) đổi sub form, rời bảng về hóa đơn đã chọn; sửa 2 phép cũ (kiểm khách lẻ / phương thức ở bảng, cột "Mã HĐ"). Kết quả: smoke 98/98, unit 46/46, build qua. Chạy lại: `bash scripts/chay-smoke.sh buoc1b`.
+- Lưu ý: khi rê chuột qua dòng khác để đưa chuột sang panel bên phải thì sub form quay về hóa đơn đã chọn: muốn xem lâu/cuộn chi tiết một hóa đơn thì bấm vào dòng đó. Chưa xem ảnh chụp bằng mắt; chưa chạy với backend/MySQL thật.
+
+## Bước 1c – Hóa đơn: lọc Năm/Quý/Tháng/Khoảng ngày; Sản phẩm + Khuyến mãi: hover xem chi tiết, tỷ lệ 3/5–2/5 (đã làm)
+Yêu cầu: (a) Hóa đơn mặc định xem NĂM HIỆN HÀNH, có nút chọn Năm / Quý / Tháng và chọn từ ngày A → B (riêng cho Hóa đơn); (b) Sản phẩm và Khuyến mãi: rê chuột vào dòng nào hiện chi tiết dòng đó, danh sách 3/5 – chi tiết 2/5.
+
+### (a) Hóa đơn
+- **Backend** `GET /api/hoa-don` (POS-10), tương thích ngược với app mobile:
+  - Thêm `tu_ngay`, `den_ngay` (YYYY-MM-DD, gồm CẢ HAI đầu; lọc theo `thoi_gian_tao`; được phép chỉ có một đầu). `ngay` (một ngày) giữ nguyên và loại trừ với hai tham số mới (400 nếu dùng cùng lúc; 400 nếu tu_ngay sau den_ngay hoặc ngày không tồn tại). Dùng lại `utils/loc-ngay.js`.
+  - Khi có khoảng ngày: sắp MỚI NHẤT TRƯỚC (kiểu `ngay` vẫn sắp so_thu_tu tăng dần) và trả thêm `tong_hop` = `{ so_hoa_don, so_da_thanh_toan, doanh_thu, dang_xu_ly, da_huy }` tính trên TOÀN BỘ kết quả lọc (không chỉ trang hiện tại). `utils/phan-hoi.js`: `danhSach(res, data, tong, pt, them = {})` nhận trường thêm.
+  - Quyền: nhân viên chỉ xin được khoảng đúng hôm nay (tu_ngay = den_ngay = hôm nay), còn lại 403 như quy tắc cũ của `ngay`.
+  - Test mới `backend/tests/hoa-don-khoang-ngay.test.js` (8 test, dữ liệu cô lập năm 2033): năm/quý/tháng, biên 23:59:59 và 00:00:00, một đầu, phân trang + tong_hop, khoảng rỗng, tương thích `ngay`, 400, quyền. Toàn bộ backend: **265/265** trên MariaDB 10.11 thật (257 cũ + 8 mới).
+- **Frontend** `pages/hoa-don/`: `BoLocThoiGian.jsx` (nút Năm / Quý / Tháng / Từ ngày – đến ngày + ô chọn năm/quý/tháng), `index.jsx` viết lại: mặc định `kieu='nam'` năm hiện hành; phân trang Ở MÁY CHỦ 15 dòng/trang (bỏ tải 200 + phân trang cục bộ); dải số liệu lấy từ `tong_hop`; khoảng tự chọn có từ ngày sau đến ngày thì báo lỗi và KHÔNG gọi API; đổi bộ lọc thì về trang 1. Logic tính khoảng ngày nằm ở `utils/khoang-thoi-gian.js` (hàm thuần: `locMacDinh`, `tinhKhoang`, `gomHomNay`, xử lý năm nhuận) + `tests/khoang-thoi-gian.test.mjs` (5 test). Bỏ nút ‹ ngày trước / ngày sau › / Hôm nay (đã thay bằng bộ lọc mới; muốn xem hôm nay: Từ ngày – đến ngày cùng một ngày).
+- Cache: khoảng có gồm hôm nay thì TTL ngắn (15 giây), khoảng quá khứ TTL vừa (1 phút) (xem `gomHomNay`).
+
+### (b) Sản phẩm, Khuyến mãi
+- Cơ chế chung: `hooks/useReChuot.js` (rê chuột đặt `re` sau 120 ms, rời bảng thì bỏ). Bấm dòng = GHIM (mở panel sửa như cũ). Khi đang rê dòng KHÁC dòng đã ghim: cột phải hiện khung XEM NHANH chỉ đọc, còn panel sửa chỉ bị ẩn (`hidden`, vẫn mount) nên chữ đang gõ KHÔNG mất; rời bảng thì panel sửa hiện lại. Đang ở form "Thêm" thì tắt xem nhanh.
+- `pages/san-pham/SanPhamXem.jsx`: tên, danh mục, trạng thái, giá bán, giá sau khuyến mãi, khuyến mãi đang áp (mức giảm/ly), công thức nguyên liệu, số ly pha được (dùng lại dữ liệu menu + cache công thức, không thêm API mới).
+- `pages/khuyen-mai/KhuyenMaiXem.jsx`: tên, trạng thái, mức giảm, bắt đầu/kết thúc, sản phẩm áp dụng (GET /khuyen-mai/:ma), hiệu quả từ trước đến nay (KM-07, không lọc ngày). Mỗi dòng rê lần đầu gọi 2 API (đều có cache).
+- Bố cục: `.hai-cot-32` + `.cot-phai` (CSS cuối `styles/index.css`): danh sách 3/5, chi tiết 2/5 của bề rộng (đã trừ khoảng cách 24px), đo thực tế 1,50; dưới 900px xếp dọc. Cột phải dính (sticky) khi cuộn.
+
+### Test và giới hạn
+- smoke-ui: **118/118** (thêm các phép: năm mặc định, Quý/Tháng/Năm/Khoảng ngày gửi đúng tham số, tháng 2/2024 = 29 ngày, từ>đến không gọi API, phân trang máy chủ 18 hóa đơn → 15 + 3 và tong_hop trên cả 18, hover Sản phẩm/Khuyến mãi, tỷ lệ 3:2, không mất chữ đang gõ). Unit frontend **51/51**, build qua. Ảnh chụp mới trong `frontend/scripts/anh-smoke/` (có `2b-san-pham-hover.png`, `7b-khuyen-mai-hover.png`). Hai phép smoke cũ bị đổi vì dựa vào "request cuối cùng" trong khi dữ liệu nay lấy từ cache; chuyển sang kiểm theo nội dung hiển thị.
+- Chưa làm: giao diện này chưa chạy với backend thật qua trình duyệt (backend và giao diện được test riêng); màn hình điện thoại hẹp thì bảng Hóa đơn cuộn ngang (cột Tổng tiền/Trạng thái nằm ngoài khung nhìn đầu).
+- Kế hoạch còn lại: B2 thống kê (mục 5) | B3 tìm kiếm nâng cao (mục 6, cần thêm cột tỉnh/thành cho KhachHang) | B4 Excel (mục 7) | B5 PDF + báo cáo in (mục 8).
+
+## Bước 3a — Tìm nâng cao theo tổng tiền + bộ lọc thời gian dùng chung
+**Backend** `GET /api/hoa-don`: thêm `toan_tu` (`gt` >, `lt` <, `gte` >=, `lte` <=) đi cùng `so_tien` (≥ 0). Whitelist ánh xạ sang ký hiệu SQL, giá trị luôn là tham số `?` (không nối chuỗi). Thiếu một trong hai → 400. Kết hợp được với tu_ngay/den_ngay, trang_thai, ma_nhan_vien; `tong_hop` và phân trang tính trên kết quả đã lọc. Test: `backend/tests/hoa-don-khoang-ngay.test.js` (11 test, có biên >/>=, </<=, 400, thử SQL injection, nhân viên 403). Toàn bộ backend: 268/268.
+**Frontend**
+- `utils/khoang-thoi-gian.js`: thêm kiểu `so_thang` = 3/6/9/12 tháng ĐẦU của năm đã chọn (01/01 → cuối tháng N). Quy ước: không phải cửa sổ trượt.
+- `components/BoLocThoiGian.jsx` (chuyển từ pages/hoa-don): dùng chung cho Hóa đơn (`tiento="hd"`) và Báo cáo (`tiento="bc"`): Năm / Quý / Tháng / 3-6-9-12 tháng / Từ ngày–đến ngày.
+- Hóa đơn: form "Tổng tiền [> < ≥ ≤] [số tiền] Tìm", nút "Bỏ lọc tổng tiền". Chỉ gửi khi bấm Tìm.
+- Báo cáo: thay hai ô ngày bằng bộ lọc chung; mặc định năm hiện hành, gom theo THÁNG (cả năm gom theo ngày sẽ quá dày); vẫn bấm "Xem báo cáo" mới tải.
+- Test: `frontend/tests/khoang-thoi-gian.test.mjs` 6 test; smoke 125/125 (chạy `bash scripts/chay-smoke.sh <nhãn>`).
+**Chưa làm:** B2 thống kê (mục 5), B3 tỉnh/thành khách hàng (mục 6), B4 Excel, B5 PDF.
+
+## Bước 3b — Tab "Sản phẩm" (Báo cáo): trái danh sách top theo tổng thu, phải biểu đồ cột
+- Backend `GET /api/bao-cao/san-pham-ban-chay`: thêm `xep_theo` = `so_luong` (mặc định, giữ hành vi cũ, vẫn dùng cho thẻ "Bán chạy nhất" ở Tổng quan) | `doanh_thu` (top theo TỔNG THU, đồng hạng theo số ly rồi mã sản phẩm). Whitelist enum zod + map hằng số khi ghép ORDER BY; giá trị lạ -> 400. Test mới trong `backend/tests/bao-cao.test.js`.
+- Frontend: `pages/bao-cao/SanPhamTop.jsx` (thay cấu hình 'san-pham' của XepHang.jsx; tab đổi tên "Sản phẩm"). Trái: bảng Hạng | Sản phẩm | Số ly | Tổng thu + dòng Tổng cộng. Phải: `CotChart` (biểu đồ cột) vẽ CÙNG mảng dữ liệu, cột i = dòng hạng i; nhãn trục X là hạng, rê/focus cột ra tên + tổng thu + số ly. Khoảng thời gian = bộ lọc chung (Năm/Quý/Tháng/3-6-9-12 tháng/từ–đến ngày), top = ô "Hiển thị" (mặc định 10).
+- Sửa lỗi gặp khi làm: CotChart sập khi mảng rỗng (đang tải) -> chỉ vẽ khi có dữ liệu.
+- Smoke 129/129; backend toàn bộ pass; frontend unit 52/52.
+
+## Bước 3c — Danh mục / Phương thức thanh toán / Nhân viên (Báo cáo) chuyển sang bố cục giống tab Sản phẩm
+- Component dùng chung `pages/bao-cao/HaiCotXepHang.jsx`: TRÁI bảng (Hạng + các cột + dòng Tổng cộng, mỗi cột khai báo `tong`), PHẢI biểu đồ cột `CotChart` vẽ cùng mảng dữ liệu (cột i = dòng hạng i, nhãn trục X là hạng, rê/focus ra chi tiết). Tỷ lệ 3/5 : 2/5, dưới 900px xếp dọc.
+- `XepHang.jsx` (danh mục, phương thức, nhân viên) và `SanPhamTop.jsx` (sản phẩm) đều dùng component này; cột "Trung bình mỗi đơn" của nhân viên đổi thành "TB/đơn" cho vừa khung; Tổng cộng của TB/đơn = tổng doanh thu / tổng đơn.
+- `CotChart` thêm prop `rong` (bề rộng viewBox, mặc định 760; khung hẹp với ≤ 12 cột dùng 460 để chữ không bị co nhỏ).
+- Xóa `ThanhNgang` (biểu đồ thanh ngang) và CSS `.hbar` vì không còn nơi dùng. Lưu ý đã gặp: regex xóa CSS từng làm hỏng một dòng @media (mất dấu đóng), đã sửa và so sánh diff với bản gốc.
+- Smoke 134/134 (có kiểm tra số cột biểu đồ = số dòng bảng ở cả 4 tab), frontend unit 52/52.
+
+## Bước 3d — Bỏ tỷ lệ ở Danh mục, gom theo QUÝ, tab Khách hàng (Báo cáo)
+- Tab Theo danh mục: bỏ cột/tooltip "Tỷ lệ", chỉ hiển thị doanh thu (API vẫn trả ty_le, giao diện không dùng). Tab Phương thức thanh toán giữ nguyên.
+- Gom theo QUÝ: backend `nhom=quy` cho `/bao-cao/doanh-thu` và `/bao-cao/chi-phi-vs-doanh-thu` (nhãn kỳ `YYYY-Qn`, `CONCAT(YEAR(c),'-Q',QUARTER(c))`, sắp chữ cái đúng thứ tự thời gian). Frontend: `utils/format.js` thêm `TEN_NHOM_KY`, nhãn `Q1/2026` (trục) và `Quý 1/2026` (đầy đủ), `kyHienTai`, `dayDuKy` theo quý (điền quý trống = 0); thêm nút radio "Quý" cạnh Ngày/Tuần/Tháng ở hai tab.
+- Tab Khách hàng (Báo cáo): dùng lại API KH-05 `/api/khach-hang/top` (admin/quản lý), cấu hình 'khach-hang' trong `XepHang.jsx` (cùng bố cục bảng + biểu đồ cột; cột Hạng, Khách hàng, Số điện thoại, Số đơn, Tổng chi tiêu; ô "Hiển thị" Top 5/10/20/50; khoảng thời gian là bộ lọc chung). Bỏ khách vãng lai. Tab "Khách thân thiết" cũ trong trang Khách hàng vẫn giữ.
+- Test: backend 1 test mới (quý, ranh giới Q1/Q2, nhom=QUY -> 400); smoke 141/141.

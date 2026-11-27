@@ -7,6 +7,8 @@ import DataTable from '../../components/DataTable.jsx';
 import Pagination from '../../components/Pagination.jsx';
 import Icon from '../../components/Icon.jsx';
 import SanPhamPanel from './SanPhamPanel.jsx';
+import SanPhamXem from './SanPhamXem.jsx';
+import { useReChuot } from '../../hooks/useReChuot.js';
 import DanhMucDialog from './DanhMucDialog.jsx';
 import { nguonSanPhamBang, nguonSanPhamMayChu, nguonDanhMuc, nguonMenu } from '../../api/san-pham.api.js';
 import { nguonNguyenLieuBang } from '../../api/kho.api.js';
@@ -20,6 +22,7 @@ export default function SanPham() {
   const [loc, setLoc] = useState({ ma_danh_muc: '', trang_thai: '' });
   const [chon, setChon] = useState(null);          // null | 'them' | mã sản phẩm
   const [moDanhMuc, setMoDanhMuc] = useState(false);
+  const rc = useReChuot();                    // xem nhanh khi rê chuột; bấm dòng = ghim (mở panel sửa)
 
   // Tải cả bảng 1 lần rồi tìm / lọc / phân trang cục bộ; bảng quá lớn thì quay về tìm ở máy chủ
   const ds = useBangNho({ bang: nguonSanPhamBang, mayChu: nguonSanPhamMayChu, tim, boLoc: loc, truongTim: ['ten_san_pham'], moiTrang: MOI_TRANG });
@@ -31,6 +34,8 @@ export default function SanPham() {
   const dong = (ds.data?.data ?? []).map(d => ({ ...d, __mo: d.trang_thai === 'ngung_ban' }));
   const tong = ds.data?.tong_so_ban_ghi ?? 0;
   const spDangChon = typeof chon === 'number' ? dong.find(d => d.ma_san_pham === chon) ?? null : null;
+  // Xem nhanh: dòng đang rê chuột (khác dòng đã ghim, còn trên trang, và không đang ở form Thêm). Panel sửa vẫn giữ nguyên (chỉ ẩn) nên không mất dữ liệu đang gõ.
+  const xemRe = chon !== 'them' && rc.re ? dong.find(d => d.ma_san_pham === rc.re.ma_san_pham && d.ma_san_pham !== chon) ?? null : null;
   const doiLoc = k => e => setLoc(l => ({ ...l, [k]: e.target.value }));
 
   const cot = [
@@ -105,22 +110,27 @@ export default function SanPham() {
         </div>
       )}
 
-      <div className="hai-cot">
+      <div className="hai-cot hai-cot-32">
         <div className="the chinh">
-          <DataTable tenBang="Danh sách sản phẩm" cot={cot} dong={dong} khoaDong="ma_san_pham" dangChon={chon} dangTai={ds.loading}
-                     onChonDong={d => setChon(d.ma_san_pham)} trong="Không có sản phẩm nào khớp bộ lọc" />
+          <DataTable tenBang="Danh sách sản phẩm" cot={cot} dong={dong} khoaDong="ma_san_pham" dangChon={xemRe?.ma_san_pham ?? chon} dangTai={ds.loading}
+                     onChonDong={d => { rc.xoa(); setChon(d.ma_san_pham); }} onReDong={rc.onReDong} onRoiBang={rc.onRoiBang} trong="Không có sản phẩm nào khớp bộ lọc" />
           <Pagination trang={ds.trang} moiTrang={MOI_TRANG} tong={tong} onDoi={ds.doiTrang} />
         </div>
 
-        {chon === null ? (
-          <aside className="the panel panel-rong">Chọn một sản phẩm trong bảng để sửa, hoặc bấm “Thêm sản phẩm”.</aside>
-        ) : (chon === 'them' || spDangChon) && (
-          <SanPhamPanel key={chon} sanPham={chon === 'them' ? null : spDangChon} danhMuc={dm.data ?? []} nguyenLieu={nl.data ?? []}
-                        onDong={() => setChon(null)}
-                        onDaLuu={async kq => { await lamMoiSanPham(); setChon(kq?.ma_san_pham ?? chon); }}
-                        onDaXoa={async () => { setChon(null); await lamMoiSanPham(); }}
-                        onDaDoiCongThuc={mn.reload} />
-        )}
+        <div className="cot-phai">
+          {xemRe && <SanPhamXem key={xemRe.ma_san_pham} sp={xemRe} thongTinMenu={thongTinMenu.get(xemRe.ma_san_pham)} dangTaiMenu={mn.loading} />}
+          <div hidden={Boolean(xemRe)}>
+            {chon === null ? (
+              <aside className="the panel panel-rong">Chọn một sản phẩm trong bảng để sửa, hoặc bấm “Thêm sản phẩm”.</aside>
+            ) : (chon === 'them' || spDangChon) && (
+              <SanPhamPanel key={chon} sanPham={chon === 'them' ? null : spDangChon} danhMuc={dm.data ?? []} nguyenLieu={nl.data ?? []}
+                            onDong={() => setChon(null)}
+                            onDaLuu={async kq => { await lamMoiSanPham(); setChon(kq?.ma_san_pham ?? chon); }}
+                            onDaXoa={async () => { setChon(null); await lamMoiSanPham(); }}
+                            onDaDoiCongThuc={mn.reload} />
+            )}
+          </div>
+        </div>
       </div>
 
       {moDanhMuc && <DanhMucDialog danhMuc={dm.data ?? []} onDoi={() => Promise.all([dm.reload(), ds.reload()])} onDong={() => setMoDanhMuc(false)} />}

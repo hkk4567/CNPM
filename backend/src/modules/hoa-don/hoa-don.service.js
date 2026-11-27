@@ -72,6 +72,11 @@ async function layDanhSach(nguoiDung, query, phanTrang) {
   if (nguoiDung.quyen_truy_cap === 'nhan_vien' && query.ngay && query.ngay !== (await repo.homNay())) {
     throw loi.khongDuQuyen('Nhân viên chỉ được xem order của hôm nay');
   }
+  // Khoảng ngày: nhân viên chỉ được xin đúng hôm nay (tu_ngay = den_ngay = hôm nay), cùng quy tắc với ngay
+  if (nguoiDung.quyen_truy_cap === 'nhan_vien' && (query.tu_ngay || query.den_ngay)) {
+    const hom = await repo.homNay();
+    if (query.tu_ngay !== hom || query.den_ngay !== hom) throw loi.khongDuQuyen('Nhân viên chỉ được xem order của hôm nay');
+  }
   return repo.danhSach(query, phanTrang);
 }
 

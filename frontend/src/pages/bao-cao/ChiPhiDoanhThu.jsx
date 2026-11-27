@@ -3,10 +3,10 @@
 import { useNguon } from '../../hooks/useApi.js';
 import { nguonChiPhiVsDoanhThu } from '../../api/bao-cao.api.js';
 import { BangSo, ChiSo, CotChart, MAU, TheBieuDo } from '../../components/BieuDo.jsx';
-import { dauTien, dayDuKy, kyHienTai, nhanKy, nhanKyDai, tien } from '../../utils/format.js';
+import { TEN_NHOM_KY, dauTien, dayDuKy, kyHienTai, nhanKy, nhanKyDai, tien } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
-const TEN_NHOM = { ngay: 'ngày', tuan: 'tuần', thang: 'tháng' };
+const TEN_NHOM = { ngay: 'ngày', tuan: 'tuần', thang: 'tháng', quy: 'quý' };
 const CHUOI = [{ ten: 'Doanh thu', mau: MAU.doanhThu }, { ten: 'Chi phí nhập hàng', mau: MAU.chiPhi }];
 
 export default function ChiPhiDoanhThu({ loc }) {
@@ -28,7 +28,7 @@ export default function ChiPhiDoanhThu({ loc }) {
       { mau: MAU.doanhThu, nhan: 'Doanh thu', giaTri: tien(r.doanh_thu) }, { mau: MAU.chiPhi, nhan: 'Chi phí nhập', giaTri: tien(r.chi_phi_nhap) }, { nhan: 'Chênh lệch', giaTri: dauTien(r.chenh_lech) }] },
   }));
   const cot = [
-    { khoa: 'ky', tieuDe: nhom === 'thang' ? 'Tháng' : nhom === 'tuan' ? 'Tuần' : 'Ngày', hienThi: r => nhanKyDai(r.ky, nhom) },
+    { khoa: 'ky', tieuDe: TEN_NHOM_KY[nhom], hienThi: r => nhanKyDai(r.ky, nhom) },
     { khoa: 'doanh_thu', tieuDe: 'Doanh thu', canPhai: true, hienThi: r => tien(r.doanh_thu) },
     { khoa: 'chi_phi_nhap', tieuDe: 'Chi phí nhập', canPhai: true, hienThi: r => tien(r.chi_phi_nhap) },
     { khoa: 'chenh_lech', tieuDe: 'Chênh lệch', canPhai: true, hienThi: r => <strong>{dauTien(r.chenh_lech)}</strong> },

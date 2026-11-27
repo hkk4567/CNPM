@@ -141,6 +141,16 @@ test('BC-01 theo tuần (ky = thứ Hai) và theo tháng (YYYY-MM)', async () =>
     { ky: '2031-03', so_don: 6, doanh_thu: 401000 }, { ky: '2031-04', so_don: 1, doanh_thu: 30000 },
   ]);
 });
+test('BC-01 và BC-05 theo quý (ky = YYYY-Qn): tháng 3 thuộc Q1, tháng 4 sang Q2', async () => {
+  assert.deepEqual(du(await goi(`/api/bao-cao/doanh-thu?nhom=quy&${khung}`)), [
+    { ky: '2031-Q1', so_don: 6, doanh_thu: 401000 }, { ky: '2031-Q2', so_don: 1, doanh_thu: 30000 },
+  ]);
+  assert.deepEqual(du(await goi(`/api/bao-cao/chi-phi-vs-doanh-thu?nhom=quy&${khung}`)), [
+    { ky: '2031-Q1', doanh_thu: 401000, chi_phi_nhap: 85000.75, chenh_lech: 315999.25 },
+    { ky: '2031-Q2', doanh_thu: 30000, chi_phi_nhap: 0, chenh_lech: 30000 },
+  ]);
+  assert.equal((await goi(`/api/bao-cao/doanh-thu?nhom=QUY&${khung}`)).status, 400, 'viết hoa vẫn bị từ chối như các nhóm khác');
+});
 test('BC-01 biên ngày: den_ngay gồm cả 23:59:59, tu_ngay gồm 00:00:00', async () => {
   assert.deepEqual(du(await goi(`/api/bao-cao/doanh-thu?tu_ngay=${ngay(0)}&den_ngay=${ngay(0)}`)), [{ ky: ngay(0), so_don: 2, doanh_thu: 169000 }]);
   assert.deepEqual(du(await goi(`/api/bao-cao/doanh-thu?tu_ngay=${ngay(7)}&den_ngay=${ngay(7)}`)), [{ ky: ngay(7), so_don: 1, doanh_thu: 25000 }]);
@@ -159,6 +169,13 @@ test('BC-02 sản phẩm bán chạy: SUM số lượng, doanh thu sau giảm, �
   const top2 = du(await goi(`/api/bao-cao/san-pham-ban-chay?top=2&${khung}`));
   assert.deepEqual(top2.map(x => x.ma_san_pham), [D.c, D.a]);
   assert.equal(du(await goi(`/api/bao-cao/san-pham-ban-chay?top=1&${khung}`)).length, 1);
+});
+test('BC-02 xep_theo=doanh_thu: top theo TỔNG THU (khác thứ tự theo số ly), top giới hạn, giá trị lạ -> 400', async () => {
+  const r = du(await goi(`/api/bao-cao/san-pham-ban-chay?xep_theo=doanh_thu&${khung}`));
+  assert.deepEqual(r.map(x => [x.ten_san_pham, x.so_luong, x.doanh_thu]), [[`${P}${dot}_C`, 8, 200000], [`${P}${dot}_B`, 3, 120000], [`${P}${dot}_A`, 4, 111000]]);
+  assert.deepEqual(du(await goi(`/api/bao-cao/san-pham-ban-chay?xep_theo=doanh_thu&top=2&${khung}`)).map(x => x.ma_san_pham), [D.c, D.b]);
+  assert.deepEqual(du(await goi(`/api/bao-cao/san-pham-ban-chay?xep_theo=so_luong&${khung}`)).map(x => x.ma_san_pham), [D.c, D.a, D.b], 'so_luong vẫn là thứ tự cũ');
+  for (const q of ['xep_theo=gia', 'xep_theo=doanh_thu;DROP TABLE SanPham']) assert.equal((await goi(`/api/bao-cao/san-pham-ban-chay?${q}&${khung}`)).status, 400, q);
 });
 test('BC-02 lọc theo ngày: chỉ tính ly bán trong khoảng', async () => {
   const r = du(await goi(`/api/bao-cao/san-pham-ban-chay?tu_ngay=${ngay(0)}&den_ngay=${ngay(1)}`));

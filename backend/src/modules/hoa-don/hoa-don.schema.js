@@ -17,15 +17,26 @@ const taoOrder = z.object({
 const ngay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'ngay phải có dạng YYYY-MM-DD')
   .refine(s => { const d = new Date(`${s}T00:00:00Z`); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s; }, 'ngay không hợp lệ');
 
+const { ngay: ngayLoc, khoangHopLe, thongBaoKhoang } = require('../../utils/loc-ngay');
+
 const so = ten => ({ error: `${ten} phải là số nguyên dương` });
 
+// ngay = đúng MỘT ngày (app điện thoại dùng); tu_ngay/den_ngay = khoảng ngày gồm cả hai đầu (web quản lý: tháng/quý/năm/tùy chọn).
+// Hai kiểu loại trừ nhau. Lọc theo NGÀY TẠO order (thoi_gian_tao).
 const danhSachQuery = z.object({
   ngay: ngay.optional(),
+  tu_ngay: ngayLoc('tu_ngay').optional(),
+  den_ngay: ngayLoc('den_ngay').optional(),
+  // Tìm nâng cao theo tổng tiền: tong_tien <toan_tu> so_tien. gt = ">", lt = "<", gte = ">=", lte = "<=" (dùng tên để khỏi vướng ký tự < > trong URL). Phải đi cùng nhau.
+  toan_tu: z.enum(['gt', 'lt', 'gte', 'lte'], { error: 'toan_tu phải là gt, lt, gte hoặc lte' }).optional(),
+  so_tien: z.coerce.number(so('so_tien')).min(0, 'so_tien không được âm').max(9_999_999_999, 'so_tien quá lớn').optional(),
   trang_thai: z.enum(['dang_pha_che', 'da_phuc_vu', 'da_thanh_toan', 'huy'], { error: 'trang_thai không hợp lệ' }).optional(),
   ma_nhan_vien: z.coerce.number(so('ma_nhan_vien')).int(so('ma_nhan_vien')).positive(so('ma_nhan_vien')).optional(),
   trang: z.coerce.number(so('trang')).int(so('trang')).min(1, 'trang tối thiểu là 1').optional(),
   moi_trang: z.coerce.number(so('moi_trang')).int(so('moi_trang')).min(1, 'moi_trang tối thiểu là 1').max(200, 'moi_trang tối đa 200').optional(),
-});
+}).refine(q => !(q.ngay && (q.tu_ngay || q.den_ngay)), { error: 'Dùng ngay HOẶC tu_ngay/den_ngay, không dùng cùng lúc' })
+  .refine(q => (q.toan_tu === undefined) === (q.so_tien === undefined), { error: 'toan_tu và so_tien phải đi cùng nhau', path: ['toan_tu'] })
+  .refine(khoangHopLe, thongBaoKhoang);
 
 const maDuong = ten => z.coerce.number({ error: `${ten} phải là số nguyên dương` }).int(`${ten} phải là số nguyên dương`).positive(`${ten} phải là số nguyên dương`);
 

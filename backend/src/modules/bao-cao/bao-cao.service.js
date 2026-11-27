@@ -4,7 +4,7 @@ const repo = require('./bao-cao.repository');
 const lamTron2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
 
 const doanhThuTheoThoiGian = ({ nhom = 'ngay', ...loc }) => repo.doanhThuTheoKy(loc, nhom);
-const sanPhamBanChay = ({ top = 10, ...loc }) => repo.sanPhamBanChay(loc, top);
+const sanPhamBanChay = ({ top = 10, xep_theo = 'so_luong', ...loc }) => repo.sanPhamBanChay(loc, top, xep_theo);
 async function doanhThuTheoDanhMuc(loc) {
   const rows = await repo.doanhThuTheoDanhMuc(loc);
   const tong = rows.reduce((t, r) => t + r.doanh_thu, 0);

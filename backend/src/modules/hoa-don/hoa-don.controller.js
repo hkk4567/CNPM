@@ -16,6 +16,6 @@ exports.chiTiet = async (req, res) => ok(res, await service.layHoaDonChiTiet(req
 
 exports.danhSach = async (req, res) => {
   const pt = layPhanTrang(req.du_lieu.query, 50, 200);
-  const { rows, tong } = await service.layDanhSach(req.nguoi_dung, req.du_lieu.query, pt);
-  danhSach(res, rows, tong, pt);
+  const { rows, tong, tong_hop } = await service.layDanhSach(req.nguoi_dung, req.du_lieu.query, pt);
+  danhSach(res, rows, tong, pt, tong_hop ? { tong_hop } : {});
 };

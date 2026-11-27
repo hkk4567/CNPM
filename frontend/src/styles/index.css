@@ -231,14 +231,6 @@ table.bang.lich .hom-nay { background: var(--teal-row); }
 .bd-tip-dong i { width: 10px; height: 3px; border-radius: 2px; flex: 0 0 auto; }
 .bd-tip-dong b { margin-left: auto; color: var(--ink); font-variant-numeric: tabular-nums; padding-left: 12px; }
 .bd-khung svg rect:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
-.hbar { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.hbar li { display: grid; grid-template-columns: minmax(110px, 26%) 1fr; align-items: center; gap: 12px; min-height: 36px; padding: 2px 6px; border-radius: 8px; }
-.hbar li:hover, .hbar li:focus-visible { background: var(--teal-row); }
-.hbar-ten { font-weight: 600; overflow-wrap: anywhere; }
-.hbar-vet { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.hbar-cot { flex: 0 0 auto; height: 20px; min-width: 2px; width: calc((100% - 190px) * var(--p)); border-radius: 0 4px 4px 0; }
-.hbar-gt { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 14px; }
-@media (max-width: 560px) { .hbar li { grid-template-columns: 1fr; gap: 2px; } .hbar-cot { width: calc((100% - 190px) * var(--p)); } }
 table.bang.bang-nho { min-width: 0; }
 table.bang.bang-nho td { height: 48px; }
 .dang-tai { opacity: .55; transition: opacity .15s; }
@@ -274,3 +266,27 @@ table.bang.bang-nho th { white-space: nowrap; }
 .vien-tab.khoa .dau-khoa { margin-left: 8px; }
 .dau-khoa { display: inline-flex; color: var(--muted); }
 .vien-tab.khoa.active .dau-khoa { color: #fff; }
+
+/* Hóa đơn (Main-Sub): danh sách 3/5, chi tiết 2/5 của bề rộng (đã trừ khoảng cách 24px giữa hai khung); dưới 900px xếp dọc */
+.hai-cot-hd > .chinh, .hai-cot-hd > .panel-hoa-don, .hai-cot-hd > .panel-rong { box-sizing: border-box; min-width: 0; }
+.hai-cot-hd > .chinh { flex: 0 0 calc((100% - 24px) * 3 / 5); }
+.hai-cot-hd > .panel-hoa-don, .hai-cot-hd > .panel-rong { flex: 0 0 calc((100% - 24px) * 2 / 5); width: auto; }
+@media (max-width: 900px) { .hai-cot-hd > .chinh, .hai-cot-hd > .panel-hoa-don, .hai-cot-hd > .panel-rong { flex: 1 1 100%; } }
+
+/* Sản phẩm, Khuyến mãi (Main-Sub): danh sách 3/5, chi tiết 2/5 (cột phải .cot-phai chứa panel đã ghim và khung xem nhanh khi rê chuột) */
+.hai-cot-32 > .chinh { flex: 0 0 calc((100% - 24px) * 3 / 5); box-sizing: border-box; min-width: 0; }
+.hai-cot-32 > .cot-phai { flex: 0 0 calc((100% - 24px) * 2 / 5); box-sizing: border-box; min-width: 0; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.hai-cot-32 .cot-phai .panel { width: auto; max-width: 100%; flex: none; position: static; max-height: none; overflow: visible; box-sizing: border-box; }
+@media (max-width: 900px) { .hai-cot-32 > .chinh, .hai-cot-32 > .cot-phai { flex: 1 1 100%; } .hai-cot-32 > .cot-phai { position: static; max-height: none; overflow: visible; } }
+
+/* Báo cáo > Sản phẩm: danh sách top (trái) và biểu đồ cột (phải) cân đối 1:1; dưới 900px xếp dọc */
+.bc-sp { align-items: flex-start; }
+.bc-sp > .the { flex: 1 1 0; min-width: 0; box-sizing: border-box; }
+.bc-sp-tieu-de { margin: 0; }
+@media (max-width: 900px) { .bc-sp > .the { flex: 1 1 100%; } }
+.bc-sp table.bang th, .bc-sp table.bang td { padding-left: 8px; padding-right: 8px; } /* nửa trang: bảng 5 cột (Nhân viên) vẫn vừa khung, không cuộn ngang */
+/* bảng xếp hạng (trái) chiếm 3/5, biểu đồ (phải) 2/5 như các trang Hóa đơn / Sản phẩm; biểu đồ được thu nhỏ hơn mức tối thiểu chung */
+.bc-sp > .the:first-child { flex: 3 1 0; }
+.bc-sp > .the:last-child { flex: 2 1 0; }
+.bc-sp .bd-cuon svg { min-width: 340px; }
+@media (max-width: 900px) { .bc-sp > .the:first-child, .bc-sp > .the:last-child { flex: 1 1 100%; } .bc-sp .bd-cuon svg { min-width: 460px; } }

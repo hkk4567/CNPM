@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { useNguon } from '../../hooks/useApi.js';
 import { nguonDoanhThu, nguonBanChay } from '../../api/bao-cao.api.js';
 import { BangSo, ChiSo, CotChart, MAU, TheBieuDo } from '../../components/BieuDo.jsx';
-import { dayDuKy, kyHienTai, nhanKy, nhanKyDai, soThuong, tien, tienGon } from '../../utils/format.js';
+import { TEN_NHOM_KY, dayDuKy, kyHienTai, nhanKy, nhanKyDai, soThuong, tien, tienGon } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
-const TEN_NHOM = { ngay: 'ngày', tuan: 'tuần', thang: 'tháng' };
+const TEN_NHOM = { ngay: 'ngày', tuan: 'tuần', thang: 'tháng', quy: 'quý' };
 
 export default function DoanhThu({ loc }) {
   const { nhom } = loc;
@@ -29,7 +29,7 @@ export default function DoanhThu({ loc }) {
     tip: { tieuDe: nhanKyDai(r.ky, nhom) + (r.ky === hienKy ? ' (chưa hết)' : ''), dong: [{ mau: MAU.chinh, nhan: 'Doanh thu', giaTri: tien(r.doanh_thu) }, { nhan: 'Số đơn', giaTri: soThuong(r.so_don) }] },
   }));
   const cot = [
-    { khoa: 'ky', tieuDe: nhom === 'thang' ? 'Tháng' : nhom === 'tuan' ? 'Tuần' : 'Ngày', hienThi: r => nhanKyDai(r.ky, nhom) },
+    { khoa: 'ky', tieuDe: TEN_NHOM_KY[nhom], hienThi: r => nhanKyDai(r.ky, nhom) },
     { khoa: 'so_don', tieuDe: 'Số đơn', canPhai: true },
     { khoa: 'doanh_thu', tieuDe: 'Doanh thu', canPhai: true, hienThi: r => tien(r.doanh_thu) },
     { khoa: 'tb', tieuDe: 'Trung bình mỗi đơn', canPhai: true, hienThi: r => (r.so_don ? tien(r.doanh_thu / r.so_don) : '—') },
@@ -52,7 +52,7 @@ export default function DoanhThu({ loc }) {
           <div className="hai-cot">
             <div className="chinh" style={{ flexBasis: 560 }}>
               <TheBieuDo tieuDe={`Doanh thu theo ${TEN_NHOM[nhom]}`}
-                         chuThich={`Trục tính bằng nghìn (k), triệu (tr) đồng.${coHienTai ? ` Cột nhạt là ${nhom === 'ngay' ? 'hôm nay' : nhom === 'tuan' ? 'tuần này' : 'tháng này'}, chưa kết thúc.` : ''}${dsKy ? ' Kỳ không có hóa đơn tính là 0.' : ''}`}
+                         chuThich={`Trục tính bằng nghìn (k), triệu (tr) đồng.${coHienTai ? ` Cột nhạt là ${nhom === 'ngay' ? 'hôm nay' : nhom === 'tuan' ? 'tuần này' : nhom === 'quy' ? 'quý này' : 'tháng này'}, chưa kết thúc.` : ''}${dsKy ? ' Kỳ không có hóa đơn tính là 0.' : ''}`}
                          bang={<BangSo ten="Doanh thu theo kỳ" cot={cot} dong={dong} khoaDong="ky" />}>
                 <CotChart ky={ky} chuoi={[{ ten: 'Doanh thu', mau: MAU.chinh }]} moTa={moTa} />
               </TheBieuDo>

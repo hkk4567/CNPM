@@ -1,5 +1,6 @@
 // hoa-don – truy vấn CSDL (HoaDon, ChiTietHoaDon). Hàm nhận `conn` (mặc định pool) để dùng trong transaction.
 const pool = require('../../config/db');
+const { dieuKienNgay } = require('../../utils/loc-ngay');
 
 async function homNay(conn = pool) {
   const [rows] = await conn.query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS d");
@@ -72,10 +73,18 @@ async function layHoaDon(ma, conn = pool) {
 }
 
 // POS-10. tong_tien: hóa đơn đã thanh toán lấy số đã chốt; còn lại là tạm tính từ các dòng.
-async function danhSach({ ngay, trang_thai, ma_nhan_vien }, { limit, offset }, conn = pool) {
+// Có tu_ngay/den_ngay (khoảng ngày, web quản lý): sắp MỚI NHẤT TRƯỚC và trả thêm tong_hop (tính trên TOÀN BỘ kết quả lọc, không chỉ trang hiện tại).
+// Không có: giữ nguyên hành vi cũ (một ngày, mặc định hôm nay, sắp so_thu_tu tăng dần) cho app điện thoại.
+const TOAN_TU = { gt: '>', lt: '<', gte: '>=', lte: '<=' }; // danh sách trắng: chỉ các ký tự này được nối vào câu SQL
+
+async function danhSach({ ngay, tu_ngay, den_ngay, trang_thai, ma_nhan_vien, toan_tu, so_tien }, { limit, offset }, conn = pool) {
   const dk = [];
   const tham = [];
-  if (ngay) {
+  const theoKhoang = Boolean(tu_ngay || den_ngay);
+  if (theoKhoang) {
+    const k = dieuKienNgay('hd.thoi_gian_tao', { tu_ngay, den_ngay });
+    dk.push(...k.dk); tham.push(...k.tham);
+  } else if (ngay) {
     dk.push('hd.thoi_gian_tao >= ? AND hd.thoi_gian_tao < ? + INTERVAL 1 DAY');
     tham.push(ngay, ngay);
   } else {
@@ -83,6 +92,7 @@ async function danhSach({ ngay, trang_thai, ma_nhan_vien }, { limit, offset }, c
   }
   if (trang_thai) { dk.push('hd.trang_thai = ?'); tham.push(trang_thai); }
   if (ma_nhan_vien) { dk.push('hd.ma_nhan_vien = ?'); tham.push(ma_nhan_vien); }
+  if (toan_tu) { dk.push(`hd.tong_tien ${TOAN_TU[toan_tu]} ?`); tham.push(so_tien); } // tìm nâng cao theo tổng tiền
   const where = `WHERE ${dk.join(' AND ')}`;
 
   const [rows] = await conn.query(
@@ -98,9 +108,19 @@ async function danhSach({ ngay, trang_thai, ma_nhan_vien }, { limit, offset }, c
        FROM ChiTietHoaDon GROUP BY ma_hoa_don
      ) t ON t.ma_hoa_don = hd.ma_hoa_don
      ${where}
-     ORDER BY hd.so_thu_tu, hd.ma_hoa_don LIMIT ? OFFSET ?`, [...tham, limit, offset]);
+     ORDER BY ${theoKhoang ? 'hd.thoi_gian_tao DESC, hd.ma_hoa_don DESC' : 'hd.so_thu_tu, hd.ma_hoa_don'} LIMIT ? OFFSET ?`, [...tham, limit, offset]);
   const [dem] = await conn.query(`SELECT COUNT(*) AS n FROM HoaDon hd ${where}`, tham);
-  return { rows, tong: dem[0].n };
+  let tong_hop;
+  if (theoKhoang) {
+    const [[t]] = await conn.query(
+      `SELECT COALESCE(SUM(hd.trang_thai = 'da_thanh_toan'), 0) AS so_da_thanh_toan,
+              COALESCE(SUM(IF(hd.trang_thai = 'da_thanh_toan', hd.tong_tien, 0)), 0) AS doanh_thu,
+              COALESCE(SUM(hd.trang_thai IN ('dang_pha_che', 'da_phuc_vu')), 0) AS dang_xu_ly,
+              COALESCE(SUM(hd.trang_thai = 'huy'), 0) AS da_huy
+       FROM HoaDon hd ${where}`, tham);
+    tong_hop = { so_hoa_don: dem[0].n, so_da_thanh_toan: Number(t.so_da_thanh_toan), doanh_thu: Number(t.doanh_thu), dang_xu_ly: Number(t.dang_xu_ly), da_huy: Number(t.da_huy) };
+  }
+  return { rows, tong: dem[0].n, tong_hop };
 }
 
 // ---------- Chỉnh sửa order (POS-03/04/05/07/09) ----------

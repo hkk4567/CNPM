@@ -1,6 +1,5 @@
 // Biểu đồ dùng cho Báo cáo, vẽ bằng SVG/HTML thuần (không thêm thư viện).
 //  - CotChart: biểu đồ cột (1 hoặc nhiều chuỗi), cột <= 24px, đầu cột bo 4px, trục gốc 0, lưới mảnh, nhãn thưa (chỉ nhãn đỉnh cao nhất khi 1 chuỗi).
-//  - ThanhNgang: xếp hạng nằm ngang, mỗi mục một màu duy nhất (danh mục không có thứ tự -> không tô dải màu theo giá trị).
 //  - TheBieuDo: khung có nút chuyển "Biểu đồ / Bảng"; BangSo: bảng thay thế cho người không dùng chuột; ChiSo: dải số liệu đầu trang.
 // Hover/focus hiện chú giải (Tip); mọi giá trị trong chú giải đều có thêm ở dạng Bảng nên không bị phụ thuộc vào hover.
 import { useRef, useState } from 'react';
@@ -33,10 +32,10 @@ export function useTip() {
 
 // ---- Biểu đồ cột ----
 // ky: [{ khoa, nhan, gia: [số theo từng chuỗi], mo?: true (cột nhạt = kỳ chưa kết thúc), tip: { tieuDe, dong[] } }]; chuoi: [{ ten, mau }]
-export function CotChart({ ky, chuoi, moTa }) {
+export function CotChart({ ky, chuoi, moTa, rong = 760 }) { // rong = bề rộng viewBox: biểu đồ đặt trong khung hẹp (nửa trang) dùng số nhỏ hơn để chữ không bị co nhỏ
   const { hien, an, khung, tipEl } = useTip();
   const [dong, setDong] = useState(-1);
-  const W = 760; const H = 290; const trai = 60; const phai = 16; const tren = 26; const day = 252;
+  const W = rong; const H = 290; const trai = 60; const phai = 16; const tren = 26; const day = 252;
   const n = ky.length; const band = (W - trai - phai) / Math.max(n, 1);
   const lonNhat = Math.max(0, ...ky.flatMap(k => k.gia));
   const { max, ticks } = tickDep(lonNhat);
@@ -77,30 +76,6 @@ export function CotChart({ ky, chuoi, moTa }) {
         ))}
       </svg>
       </div>
-      {tipEl}
-    </div>
-  );
-}
-
-// ---- Xếp hạng nằm ngang ----
-// dong: [{ khoa, ten, so (giá trị vẽ), nhan (chữ ở đầu thanh), tip }]
-export function ThanhNgang({ dong, mau = MAU.chinh, tenDanhSach }) {
-  const { hien, an, khung, tipEl } = useTip();
-  const lonNhat = Math.max(0, ...dong.map(d => d.so));
-  return (
-    <div {...khung}>
-      <ul className="hbar" aria-label={tenDanhSach}>
-        {dong.map(d => (
-          <li key={d.khoa} tabIndex={0} aria-label={`${d.ten}: ${d.nhan}`}
-              onPointerMove={e => hien(e, d.tip)} onPointerLeave={an} onFocus={e => hien(e, d.tip)} onBlur={an}>
-            <span className="hbar-ten">{d.ten}</span>
-            <span className="hbar-vet">
-              <span className="hbar-cot" style={{ '--p': lonNhat > 0 ? d.so / lonNhat : 0, background: mau }} />
-              <span className="hbar-gt">{d.nhan}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
       {tipEl}
     </div>
   );
