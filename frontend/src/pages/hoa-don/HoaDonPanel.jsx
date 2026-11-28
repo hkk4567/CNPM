@@ -37,9 +37,12 @@ export default function HoaDonPanel({ ma, onDong }) {
           </ul>
           <dl className="cong-hd">
             <div><dt>Tiền hàng</dt><dd>{tien(h.tong_tien_hang)}</dd></div>
-            {h.tong_giam_gia > 0 && <div><dt>Giảm giá</dt><dd style={{ color: 'var(--ok-fg)' }}>−{tien(h.tong_giam_gia)}</dd></div>}
-            <div className="tong"><dt>{daTT ? 'Tổng tiền' : 'Tạm tính'}</dt><dd>{tien(h.tong_tien ?? h.tong_tien_tam_tinh)}</dd></div>
+            {h.tong_giam_gia > 0 && <div><dt>Giảm theo sản phẩm</dt><dd style={{ color: 'var(--ok-fg)' }}>−{tien(h.tong_giam_gia)}</dd></div>}
+            {h.uu_dai?.khuyen_mai_hoa_don && <div><dt>{h.uu_dai.khuyen_mai_hoa_don.ten}</dt><dd style={{ color: 'var(--ok-fg)' }}>−{tien(h.uu_dai.khuyen_mai_hoa_don.so_tien)}</dd></div>}
+            {h.uu_dai?.voucher && <div><dt>Voucher {h.uu_dai.voucher.ma_code}</dt><dd style={{ color: 'var(--ok-fg)' }}>−{tien(h.uu_dai.voucher.so_tien)}</dd></div>}
+            <div className="tong"><dt>{daTT ? 'Tổng tiền' : h.uu_dai ? 'Khách phải trả' : 'Tạm tính'}</dt><dd>{tien(h.tong_tien ?? h.uu_dai?.tong_phai_tra ?? h.tong_tien_tam_tinh)}</dd></div>
           </dl>
+          {h.uu_dai?.canh_bao_voucher && <div className="banner banner-loi" role="alert">{h.uu_dai.canh_bao_voucher.thong_bao}</div>}
           <div><span className={`chip ${CHIP_TRANG_THAI_HD[h.trang_thai]}`}>{TEN_TRANG_THAI_HD[h.trang_thai]}</span></div>
           <dl className="thong-tin">
             <div><dt>Thời gian</dt><dd>{ngayGioNgan(h.thoi_gian_tao)}</dd></div>

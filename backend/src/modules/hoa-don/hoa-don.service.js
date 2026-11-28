@@ -12,6 +12,7 @@ const sanPhamService = require('../san-pham/san-pham.service');
 const khachHangService = require('../khach-hang/khach-hang.service');
 const khoService = require('../kho/kho.service');
 const khuyenMaiService = require('../khuyen-mai/khuyen-mai.service');
+const uuDaiService = require('../uu-dai-hoa-don/uu-dai.service');
 const { loi } = require('../../utils/loi-nghiep-vu');
 const { withTransaction } = require('../../utils/transaction');
 
@@ -32,6 +33,23 @@ function dinhDang(hoaDon) {
     tong_tien_tam_tinh: lamTronTien(tongHang - tongGiam),
     tong_tien: hoaDon.trang_thai === 'da_thanh_toan' ? daChot : null,
   };
+}
+
+// Thêm `uu_dai` vào hóa đơn: đã thanh toán lấy số đã chụp; đang mở thì TÍNH XEM TRƯỚC với ưu đãi hiện hành (voucher không còn hợp lệ -> canh_bao_voucher);
+// đã hủy: null. tong_phai_tra = số khách phải trả (khớp với tong_tien khi thanh toán).
+async function boSungUuDai(hd, conn) {
+  if (hd.trang_thai === 'huy') return { ...hd, uu_dai: null };
+  const tienSauSp = hd.tong_tien_tam_tinh;
+  if (hd.trang_thai === 'da_thanh_toan') {
+    const gHd = Number(hd.da_chot_giam_hoa_don ?? 0); const gVc = Number(hd.da_chot_giam_voucher ?? 0);
+    return { ...hd, uu_dai: {
+      tien_sau_giam_san_pham: tienSauSp,
+      khuyen_mai_hoa_don: hd.ma_km_hoa_don ? { ma: hd.ma_km_hoa_don, ten: hd.ten_km_hoa_don, so_tien: gHd } : null,
+      voucher: hd.ma_voucher ? { ma: hd.ma_voucher, ma_code: hd.ma_code_voucher, ten: hd.ten_voucher, so_tien: gVc } : null,
+      tong_giam: gHd + gVc, tong_phai_tra: Number(hd.tong_tien), canh_bao_voucher: null } };
+  }
+  const t = await uuDaiService.tinhChoHoaDon(tienSauSp, hd.ma_voucher, { conn: conn ?? undefined, batLoi: false, maKhach: hd.ma_khach_hang ?? null });
+  return { ...hd, uu_dai: { tien_sau_giam_san_pham: tienSauSp, ...t } };
 }
 
 async function taoOrder(nguoiDung, { ma_khach_hang = null, items }) {
@@ -242,11 +260,19 @@ const huy = (ma, daLam) => doiTrangThai(ma, 'huy', daLam);
 //  3. ghi trạng thái da_thanh_toan  4. cộng điểm cho khách thành viên
 function thanhToan(ma, { phuong_thuc_thanh_toan }) {
   return withTransaction(async conn => {
-    await khoaOrderDangMo(ma, conn);
+    const hdKhoa = await khoaOrderDangMo(ma, conn);
 
     const dongs = await repo.layDongCuaHoaDon(ma, conn);
-    const tong = lamTronTien(dongs.reduce((s, d) => s + d.so_luong * d.don_gia - d.giam_gia, 0));
-    if (tong < 0) throw loi.xungDot('TONG_TIEN_KHONG_HOP_LE', 'Tổng tiền hóa đơn bị âm (mức giảm lớn hơn tiền hàng)');
+    const thanhTienDong = dongs.map(d => lamTronTien(d.so_luong * d.don_gia - d.giam_gia));
+    const tienSauSp = lamTronTien(thanhTienDong.reduce((s, t) => s + t, 0));
+    if (tienSauSp < 0) throw loi.xungDot('TONG_TIEN_KHONG_HOP_LE', 'Tổng tiền hóa đơn bị âm (mức giảm lớn hơn tiền hàng)');
+
+    // Ưu đãi cấp hóa đơn: KM hóa đơn tự động + voucher đã nhập (hết hạn/chưa đủ điều kiện -> 409, nhân viên bỏ voucher rồi thanh toán lại).
+    // Phần giảm được phân bổ theo tỷ lệ vào từng dòng (giam_gia_hd) để báo cáo theo sản phẩm/danh mục vẫn khớp doanh thu.
+    const uuDai = await uuDaiService.tinhChoHoaDon(tienSauSp, hdKhoa.ma_voucher, { conn, batLoi: true, maKhach: hdKhoa.ma_khach_hang ?? null });
+    const tong = lamTronTien(tienSauSp - uuDai.tong_giam);
+    const phanBo = uuDaiService.phanBoGiam(thanhTienDong, uuDai.tong_giam);
+    await repo.datGiamGiaHoaDon(dongs.map((d, i) => [d.ma_chi_tiet, phanBo[i]]), conn);
 
     // Lấy thông tin hóa đơn sớm để kiểm tra khách hàng và tính số điểm cộng
     let hoaDon = await repo.layHoaDon(ma, conn);
@@ -256,7 +282,10 @@ function thanhToan(ma, { phuong_thuc_thanh_toan }) {
     if (coKhach) await khachHangService.khoaKhach(hoaDon.ma_khach_hang, conn);
 
     // Truyền thêm diemCong vào tham số thứ 4 của chotThanhToan (trước tham số conn)
-    if ((await repo.chotThanhToan(ma, phuong_thuc_thanh_toan, tong, diemCong, conn)) !== 1) {
+    if ((await repo.chotThanhToan(ma, phuong_thuc_thanh_toan, tong, diemCong, {
+      giamHoaDon: uuDai.khuyen_mai_hoa_don?.so_tien ?? 0, giamVoucher: uuDai.voucher?.so_tien ?? 0,
+      maKmHoaDon: uuDai.khuyen_mai_hoa_don?.ma ?? null, maVoucher: uuDai.voucher?.ma ?? null,
+    }, conn)) !== 1) {
       throw loi.xungDot('HOA_DON_DA_DONG', 'Hóa đơn đã thanh toán, không thay đổi được');
     }
 
@@ -266,7 +295,7 @@ function thanhToan(ma, { phuong_thuc_thanh_toan }) {
     // Cộng điểm cho khách hàng sau khi bảng HoaDonDaThanhToan đã được ghi thành công
     const diemHienTai = coKhach ? await khachHangService.congDiem(hoaDon.ma_khach_hang, diemCong, conn) : null;
 
-    return { hoa_don: dinhDang(hoaDon), diem_cong: diemCong, diem_hien_tai: diemHienTai };
+    return { hoa_don: await boSungUuDai(dinhDang(hoaDon), conn), diem_cong: diemCong, diem_hien_tai: diemHienTai };
   });
 }
 
@@ -288,7 +317,26 @@ async function layHoaDonChiTiet(nguoiDung, ma) {
   if (nguoiDung.quyen_truy_cap === 'nhan_vien' && !(await repo.laHoaDonHomNay(ma))) {
     throw loi.khongDuQuyen('Nhân viên chỉ được xem hóa đơn của hôm nay');
   }
-  return dinhDang(hoaDon);
+  return boSungUuDai(dinhDang(hoaDon));
 }
 
-module.exports = { taoOrder, layDanhSach, themDong, suaDong, xoaDong, doiTrangThai, huy, thanhToan, ganKhach, layHoaDonChiTiet };
+// Gắn voucher cho order đang mở (nhân viên nhập mã). Hợp lệ theo tiền hàng sau giảm sản phẩm hiện tại; lúc thanh toán kiểm tra lại.
+function nhapVoucher(ma, { ma_code }) {
+  return withTransaction(async conn => {
+    const hd = await khoaOrderDangMo(ma, conn);
+    const tienSauSp = lamTronTien((await repo.layDongCuaHoaDon(ma, conn)).reduce((s, d) => s + d.so_luong * d.don_gia - d.giam_gia, 0));
+    const v = await uuDaiService.kiemTraVoucherTheoCode(ma_code, tienSauSp, hd.ma_khach_hang ?? null, conn);
+    await repo.datVoucher(ma, v.ma, conn);
+    return boSungUuDai(dinhDang(await repo.layHoaDon(ma, conn)), conn);
+  });
+}
+
+function boVoucher(ma) {
+  return withTransaction(async conn => {
+    await khoaOrderDangMo(ma, conn);
+    await repo.datVoucher(ma, null, conn);
+    return boSungUuDai(dinhDang(await repo.layHoaDon(ma, conn)), conn);
+  });
+}
+
+module.exports = { nhapVoucher, boVoucher, taoOrder, layDanhSach, themDong, suaDong, xoaDong, doiTrangThai, huy, thanhToan, ganKhach, layHoaDonChiTiet };

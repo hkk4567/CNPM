@@ -27,7 +27,7 @@ const kmDs = [
   { ma_khuyen_mai: 2, ten_khuyen_mai: 'Giảm 5.000đ trà sữa', loai_giam: 'so_tien', gia_tri_giam: '5000.00', ngay_bat_dau: ngayTu(-1), ngay_ket_thuc: ngayTu(30), trang_thai: 'dang_chay', so_san_pham: 1, so_luot_dung: '4' },
   { ma_khuyen_mai: 1, ten_khuyen_mai: 'Giảm 10% cà phê', loai_giam: 'phan_tram', gia_tri_giam: '10.00', ngay_bat_dau: ngayTu(-1), ngay_ket_thuc: ngayTu(30), trang_thai: 'dang_chay', so_san_pham: 3, so_luot_dung: '12' },
 ];
-let kmPost = null;
+let vcPost = null; let udUrl = {}; let kmPost = null;
 const cong = (t, n) => { const d = new Date(`${t}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const bcReq = {};
 const thuHaiNode = t => { const d = new Date(`${t}T12:00:00Z`); return cong(t, -((d.getUTCDay() + 6) % 7)); };
@@ -79,6 +79,13 @@ await trang.route('**/api/**', route => {
   if (p === '/kho/phieu-nhap' && pt === 'POST') { phieuPost = JSON.parse(route.request().postData()); return json(route, { ok: true, data: { ma_phieu_nhap: 5, tong_tien_nhap: '450000.00', chi_tiet: [], ton_moi: [] } }, 201); }
   if (p === '/kho/phieu-nhap') return json(route, { ok: true, data: phieu, tong_tien_nhap: '2250000.00', tong_so_ban_ghi: 1, trang: 1, moi_trang: 10 });
   if (p === '/kho/phieu-nhap/4') return json(route, { ok: true, data: { ...phieu[0], chi_tiet: [{ ma_nguyen_lieu: 1, ten_nguyen_lieu: 'Trân châu', don_vi_tinh: 'g', so_luong_nhap: '5000.000', don_gia_nhap: '90.00', thanh_tien: '450000.00' }, { ma_nguyen_lieu: 4, ten_nguyen_lieu: 'Cà phê bột', don_vi_tinh: 'g', so_luong_nhap: '10000.000', don_gia_nhap: '180.00', thanh_tien: '1800000.00' }] } });
+  const ud = { '/khuyen-mai-hoa-don': [{ ma: 1, ten_khuyen_mai: 'Hóa đơn từ 500.000đ giảm 5%', loai_giam: 'phan_tram', gia_tri_giam: 5, don_toi_thieu: 500000, giam_toi_da: 50000, ngay_bat_dau: ngayTu(-5), ngay_ket_thuc: ngayTu(30), trang_thai: 'dang_chay', so_luot_dung: 3, tong_da_giam: 40000 }],
+    '/voucher': [{ ma: 1, ma_code: 'CHAOBAN', ten_voucher: 'Chào bạn mới', loai_giam: 'phan_tram', gia_tri_giam: 10, don_toi_thieu: 50000, giam_toi_da: 20000, ngay_bat_dau: ngayTu(-5), ngay_ket_thuc: ngayTu(30), so_luot_toi_da: 200, moi_khach_toi_da: 1, chu_ky_ngay: 30, trang_thai: 'dang_chay', so_luot_dung: 7, tong_da_giam: 98000 },
+      { ma: 2, ma_code: 'HETHAN', ten_voucher: 'Voucher cũ', loai_giam: 'so_tien', gia_tri_giam: 10000, don_toi_thieu: 0, giam_toi_da: null, ngay_bat_dau: ngayTu(-30), ngay_ket_thuc: ngayTu(-1), so_luot_toi_da: null, moi_khach_toi_da: null, chu_ky_ngay: null, trang_thai: 'het_han', so_luot_dung: 0, tong_da_giam: 0 }] };
+  if (ud[p] && pt === 'GET') { udUrl[p] = new URL(route.request().url()).searchParams; }
+  if (ud[p] && pt === 'GET') return json(route, { ok: true, data: ud[p], tong_so_ban_ghi: ud[p].length, trang: 1, moi_trang: 10 });
+  if (p === '/voucher' && pt === 'POST') { vcPost = JSON.parse(route.request().postData()); return json(route, { ok: true, data: { ...ud['/voucher'][0], ma: 3, ma_code: vcPost.ma_code, ten_voucher: vcPost.ten_voucher } }, 201); }
+  if (p === '/voucher/1' && pt === 'DELETE') return json(route, { ok: false, loi: 'UU_DAI_DA_DUOC_DUNG', thong_bao: 'Voucher đã được dùng trong hóa đơn nên không xóa được' }, 409);
   if (p === '/khuyen-mai' && pt === 'POST') { kmPost = JSON.parse(route.request().postData()); return json(route, { ok: true, data: { ...kmDs[2], ma_khuyen_mai: 4, ten_khuyen_mai: kmPost.ten_khuyen_mai, san_pham: [] } }, 201); }
   if (p === '/khuyen-mai') return json(route, { ok: true, data: kmDs, tong_so_ban_ghi: 3, trang: 1, moi_trang: 10 });
   if (/^\/khuyen-mai\/\d+$/.test(p) && pt === 'GET') { const k = kmDs.find(x => `/khuyen-mai/${x.ma_khuyen_mai}` === p); return k ? json(route, { ok: true, data: { ...k, san_pham: k.ma_khuyen_mai === 1 ? sp.slice(0, 3) : sp.slice(3, 4) } }) : json(route, { ok: false, loi: 'KHONG_TIM_THAY', thong_bao: 'Không có' }, 404); }
@@ -140,7 +147,8 @@ await trang.route('**/api/**', route => {
     }
     hdMo = p;
     return json(route, { ok: true, data: { ma_hoa_don: 21, so_thu_tu: 1, thoi_gian_tao: gio('07:45'), trang_thai: 'da_thanh_toan', phuong_thuc_thanh_toan: 'tien_mat', ten_khach_hang: 'Nguyễn Văn An', ten_nhan_vien: 'Phạm Văn Nhân Viên',
-      tong_tien_hang: 93000, tong_giam_gia: 6000, tong_tien_tam_tinh: 87000, tong_tien: 87000,
+      tong_tien_hang: 93000, tong_giam_gia: 6000, tong_tien_tam_tinh: 87000, tong_tien: 74650,
+      uu_dai: { tien_sau_giam_san_pham: 87000, khuyen_mai_hoa_don: { ma: 1, ten: 'Hóa đơn từ 80.000đ giảm 5%', so_tien: 4350 }, voucher: { ma: 1, ma_code: 'CHAOBAN', ten: 'Chào bạn mới', so_tien: 8000 }, tong_giam: 12350, tong_phai_tra: 74650, canh_bao_voucher: null },
       chi_tiet: [{ ma_chi_tiet: 1, ma_san_pham: 2, ten_san_pham: 'Cà phê sữa', so_luong: 2, don_gia: 29000, giam_gia: 6000, ghi_chu: 'ít đường', thanh_tien: 52000, khuyen_mai: [{ ma_khuyen_mai: 1, ten_khuyen_mai: 'Giảm 10% cà phê', muc_giam_moi_ly: 3000 }] },
         { ma_chi_tiet: 2, ma_san_pham: 4, ten_san_pham: 'Trà đào cam sả', so_luong: 1, don_gia: 35000, giam_gia: 0, ghi_chu: null, thanh_tien: 35000, khuyen_mai: [] }] } });
   }
@@ -275,6 +283,59 @@ await trang.getByLabel('Bạc xỉu').check();
 await trang.getByRole('button', { name: 'Tạo khuyến mãi' }).click();
 await trang.getByText('Đã tạo khuyến mãi').waitFor();
 kiemTra(kmPost?.loai_giam === 'phan_tram' && kmPost.gia_tri_giam === 15 && kmPost.ma_san_pham?.[0] === 3 && /Z$/.test(kmPost.ngay_bat_dau), 'gửi đúng nội dung khuyến mãi (có ngày giờ ISO)');
+// ---- Khuyến mãi theo hóa đơn + Voucher (2 tab mới) ----
+await trang.getByRole('navigation', { name: 'Các loại khuyến mãi' }).getByRole('link', { name: 'Theo hóa đơn' }).click();
+await trang.waitForURL('**/khuyen-mai/theo-hoa-don');
+await trang.locator('tbody tr', { hasText: 'Hóa đơn từ 500.000đ giảm 5%' }).waitFor();
+{ const nd = await trang.locator('tbody tr').first().innerText();
+  kiemTra(nd.includes('5%') && nd.includes('tối đa 50.000đ') && nd.includes('500.000đ') && nd.includes('Đang chạy') && nd.includes('40.000đ'), 'KM hóa đơn: bảng hiện mức giảm, đơn từ, tối đa, đã giảm, trạng thái'); }
+await trang.getByRole('navigation', { name: 'Các loại khuyến mãi' }).getByRole('link', { name: 'Voucher' }).click();
+await trang.waitForURL('**/khuyen-mai/voucher');
+await trang.locator('tbody tr', { hasText: 'CHAOBAN' }).waitFor();
+{ const nd = await trang.locator('tbody tr', { hasText: 'CHAOBAN' }).innerText();
+  kiemTra(nd.includes('1 lần/khách mỗi 30 ngày') && nd.includes('tối đa 200 lượt') && nd.includes('7/200'), 'Voucher: cột Giới hạn và Lượt dùng 7/200'); }
+kiemTra(await trang.locator('tbody tr').count() === 2 && await trang.locator('tbody tr', { hasText: 'Voucher cũ' }).getByText('Hết hạn', { exact: true }).count() === 1, 'Voucher: 2 dòng, voucher cũ hiện chip Hết hạn');
+// tìm nâng cao
+await trang.getByLabel('Từ khóa').fill('chao');
+await trang.getByLabel('Loại giảm').selectOption('phan_tram');
+await trang.getByLabel('Giới hạn lượt').selectOption('khach');
+await trang.getByLabel('Toán tử của Giá trị giảm').selectOption('gt');
+await trang.getByLabel('Giá trị giảm', { exact: true }).fill('5');
+await trang.getByLabel('Toán tử của Lượt đã dùng').selectOption('eq');
+await trang.getByLabel('Lượt đã dùng', { exact: true }).fill('7');
+await trang.getByLabel('Từ ngày').fill('2026-11-01');
+await trang.getByLabel('Đến ngày').fill('2026-10-01');
+kiemTra(await trang.getByText('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc').count() === 1 && await trang.getByRole('button', { name: 'Tìm', exact: true }).isDisabled(), 'Tìm nâng cao: khoảng ngày ngược bị chặn, nút Tìm khóa');
+await trang.getByLabel('Đến ngày').fill('2026-12-31');
+await trang.getByRole('button', { name: 'Tìm', exact: true }).click();
+await trang.getByText('Đang áp dụng 7 điều kiện').waitFor();
+{ const q = udUrl['/voucher'];
+  kiemTra(q.get('q') === 'chao' && q.get('loai_giam') === 'phan_tram' && q.get('gioi_han') === 'khach' && q.get('gia_tri_giam_toan_tu') === 'gt' && q.get('gia_tri_giam') === '5'
+    && q.get('so_luot_dung_toan_tu') === 'eq' && q.get('so_luot_dung') === '7' && q.get('hieu_luc_tu') === '2026-11-01' && q.get('hieu_luc_den') === '2026-12-31' && !q.has('don_toi_thieu') && q.get('trang') === '1',
+    'Tìm nâng cao: gửi đúng tham số (toán tử bằng tên, bỏ ô trống)'); }
+await trang.getByRole('button', { name: 'Xóa bộ lọc' }).click();
+await trang.getByText('Đang áp dụng').waitFor({ state: 'detached' });
+await trang.waitForTimeout(500);
+kiemTra(await trang.getByLabel('Từ khóa').inputValue() === '' && await trang.locator('tbody tr').count() === 2 && await trang.getByLabel('Loại giảm', { exact: true }).first().inputValue() === '', 'Tìm nâng cao: Xóa bộ lọc đưa ô nhập về mặc định và hiện lại đủ danh sách');
+await trang.getByRole('button', { name: 'Thêm voucher' }).click();
+await trang.getByRole('button', { name: 'Tạo voucher' }).click();
+kiemTra(await trang.getByText('Mã gồm 3–30 ký tự').count() === 1 && await trang.getByText('Nhập tên voucher').count() === 1, 'Voucher: form trống báo thiếu mã và tên');
+await trang.getByLabel('Mã voucher').fill('tet2027');
+await trang.getByLabel('Tên voucher').fill('Tết 2027');
+await trang.getByLabel('Giảm (%)').fill('15');
+await trang.getByLabel('Hóa đơn từ (đồng)').fill('100000');
+await trang.getByLabel('Tổng số lượt tối đa').fill('50');
+await trang.getByLabel('Trong khoảng (ngày)').fill('30');
+await trang.getByRole('button', { name: 'Tạo voucher' }).click();
+await trang.getByText('Đã tạo voucher').waitFor();
+kiemTra(vcPost?.ma_code === 'tet2027' && vcPost.ten_voucher === 'Tết 2027' && vcPost.gia_tri_giam === 15 && vcPost.don_toi_thieu === 100000 && vcPost.giam_toi_da === null && vcPost.so_luot_toi_da === 50 && vcPost.moi_khach_toi_da === 1 && vcPost.chu_ky_ngay === 30 && /Z$/.test(vcPost.ngay_bat_dau), 'Voucher: gửi đúng nội dung (giảm tối đa trống = null, ngày ISO)');
+await trang.locator('tbody tr', { hasText: 'CHAOBAN' }).click();
+kiemTra(await trang.getByLabel('Mã voucher').isEditable() === false, 'Voucher: sửa thì không đổi được mã code');
+await trang.getByRole('button', { name: 'Xóa voucher' }).click();
+await trang.getByRole('dialog').getByRole('button', { name: 'Xóa' }).click();
+await trang.getByRole('button', { name: 'Ngừng áp dụng ngay' }).waitFor();
+kiemTra(true, 'Voucher đã dùng: xóa báo 409 kèm nút Ngừng áp dụng ngay');
+await trang.screenshot({ path: RA + '7c-voucher.png' });
 // ---- Khách hàng ----
 await trang.getByRole('link', { name: 'Khách hàng' }).first().click();
 await trang.waitForURL('**/khach-hang');
@@ -625,7 +686,7 @@ await bangHd.locator('tbody tr').first().click();
 await trang.getByRole('complementary', { name: 'Chi tiết hóa đơn' }).getByText('Hóa đơn #1').waitFor();
 const pnHd = await trang.getByRole('complementary', { name: 'Chi tiết hóa đơn' }).innerText();
 // Main-Sub: chi tiết được tự chọn/lấy từ cache nên không còn dựa vào request cuối (hdMo); kiểm theo mã hóa đơn đang hiển thị
-kiemTra(pnHd.includes('Mã hóa đơn: 21') && pnHd.includes('2 × Cà phê sữa') && pnHd.includes('Giảm 10% cà phê') && pnHd.includes('ít đường') && pnHd.includes('87.000đ') && pnHd.includes('Tiền mặt'), 'Hóa đơn: panel chi tiết có món, khuyến mãi, ghi chú, tổng tiền, phương thức');
+kiemTra(pnHd.includes('Mã hóa đơn: 21') && pnHd.includes('2 × Cà phê sữa') && pnHd.includes('Giảm 10% cà phê') && pnHd.includes('ít đường') && pnHd.includes('74.650đ') && pnHd.includes('Hóa đơn từ 80.000đ giảm 5%') && pnHd.includes('−4.350đ') && pnHd.includes('Voucher CHAOBAN') && pnHd.includes('−8.000đ') && pnHd.includes('Tiền mặt'), 'Hóa đơn: panel chi tiết có món, khuyến mãi, ghi chú, tổng tiền, phương thức');
 kiemTra(await trang.getByRole('button', { name: 'In hóa đơn' }).count() === 1, 'Hóa đơn: có nút In hóa đơn');
 // Main-Sub: bấm bất kỳ ô nào của hàng (kể cả cột Nhân viên) và phím ↑/↓ đều đổi sub form
 await bangHd.locator('tbody tr').nth(2).locator('td').nth(3).click();

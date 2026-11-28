@@ -71,3 +71,11 @@ INSERT INTO KhuyenMaiSanPham (ma_khuyen_mai, ma_san_pham) VALUES
  (1, 1), (1, 2), (1, 3),
  (2, 5),
  (3, 4);
+
+-- Ưu đãi cấp hóa đơn (luôn đang hiệu lực khi chạy seed): 1 khuyến mãi tự động + 3 voucher (còn hạn, hết hạn, giảm theo số tiền)
+INSERT INTO KhuyenMaiHoaDon (ten_khuyen_mai, loai_giam, gia_tri_giam, don_toi_thieu, giam_toi_da, ngay_bat_dau, ngay_ket_thuc) VALUES
+ ('Hóa đơn từ 500.000đ giảm 5%', 'phan_tram', 5, 500000, 50000, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 30 DAY);
+INSERT INTO Voucher (ma_code, ten_voucher, loai_giam, gia_tri_giam, don_toi_thieu, giam_toi_da, ngay_bat_dau, ngay_ket_thuc, so_luot_toi_da, moi_khach_toi_da, chu_ky_ngay) VALUES
+ ('CHAOBAN',  'Chào bạn mới giảm 10% (mỗi khách 1 lần)', 'phan_tram', 10, 50000, 20000, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 60 DAY, 200, 1, NULL),
+ ('GIAM20K',  'Giảm 20.000đ cho đơn từ 100.000đ (mỗi khách 1 lần/30 ngày)', 'so_tien', 20000, 100000, NULL, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 60 DAY, NULL, 1, 30),
+ ('HETHAN',   'Voucher đã hết hạn',      'phan_tram', 15, 0, NULL, NOW() - INTERVAL 30 DAY, NOW() - INTERVAL 1 DAY, NULL, NULL, NULL);

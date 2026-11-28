@@ -22,6 +22,7 @@ export const KHI_GHI = {
   ca: [N.CA, N.LICH_TUAN],
   phanCong: [N.CA, N.LICH_TUAN],                                   // danh sách ca kèm so_phan_cong
   khuyenMai: [N.KHUYEN_MAI, N.MENU],                               // menu kèm khuyen_mai[] của từng sản phẩm
+  uuDai: [N.KHUYEN_MAI],                                           // khuyến mãi hóa đơn / voucher: chỉ danh sách của chúng (không ảnh hưởng menu)
   khachHang: [N.KHACH_HANG],
 };
 

@@ -37,7 +37,7 @@ export default function AppRoutes() {
         <Route element={<MainLayout />}>
           <Route path="/hoa-don" element={T('hoa-don', <HoaDon />)} />
           <Route path="/san-pham" element={T('san-pham', <SanPham />)} />
-          <Route path="/khuyen-mai" element={T('khuyen-mai', <KhuyenMai />)} />
+          <Route path="/khuyen-mai/:tab?" element={T('khuyen-mai', <KhuyenMai />)} />
           <Route path="/kho/:tab?" element={T('kho', <Kho />)} />
           <Route path="/nhap-hang" element={<Navigate to="/kho/lich-su-nhap" replace />} />
           <Route path="/khach-hang/:tab?" element={T('khach-hang', <KhachHang />)} />

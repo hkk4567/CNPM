@@ -6,12 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTai } from '../../hooks/useTai';
 import { useGioHang } from '../../context/GioHang';
-import { chiTietOrder, daPhucVu, ganKhach, huyOrder, orderDangMo, suaDong, TEN_TRANG_THAI, thanhToan, xoaDong, type DongOrder, type KetQuaThanhToan } from '../../api/hoa-don';
+import { chiTietOrder, daPhucVu, ganKhach, boVoucher, huyOrder, nhapVoucher, orderDangMo, suaDong, TEN_TRANG_THAI, thanhToan, xoaDong, type DongOrder, type KetQuaThanhToan } from '../../api/hoa-don';
 import { ApiError, thongBaoLoi } from '../../api/http';
 import { Banner, Chip, Chu, Nut, The } from '../../components/ui';
 import { HopXacNhan } from '../../components/HopXacNhan';
 import { HopDaLam, HopSuaDong, HopThanhToan } from '../../components/HopHoiThoai';
 import { HopKhach } from '../../components/HopKhach';
+import { HopVoucher } from '../../components/HopVoucher';
 import { gioTuIso, tien } from '../../utils/tien';
 import { HoaDonDaThanhToan } from '../../components/HoaDon';
 import { loaiChip } from '../(tabs)/order';
@@ -21,7 +22,7 @@ type Hop =
   | { loai: 'sua'; dong: DongOrder }
   | { loai: 'giam'; dong: DongOrder; soLuong: number; ghiChu: string | null }
   | { loai: 'xoa'; dong: DongOrder }
-  | { loai: 'khach' } | { loai: 'phucVu' } | { loai: 'huy' } | { loai: 'thanhToan' };
+  | { loai: 'khach' } | { loai: 'voucher' } | { loai: 'phucVu' } | { loai: 'huy' } | { loai: 'thanhToan' };
 
 
 export default function ChiTietOrder() {
@@ -97,8 +98,19 @@ export default function ChiTietOrder() {
 
             <The style={{ gap: 4, backgroundColor: mau.tealHang }}>
               <View style={s.hang}><Chu style={{ flex: 1 }}>Tiền hàng</Chu><Chu>{tien(o.tong_tien_hang)}</Chu></View>
-              {o.tong_giam_gia > 0 && <View style={s.hang}><Chu style={{ flex: 1 }}>Giảm giá</Chu><Chu style={{ color: mau.okChu }}>−{tien(o.tong_giam_gia)}</Chu></View>}
-              <View style={s.hang}><Chu kieu="tieuMuc" style={{ flex: 1 }}>Tạm tính</Chu><Chu kieu="tieuMuc">{tien(o.tong_tien_tam_tinh)}</Chu></View>
+              {o.tong_giam_gia > 0 && <View style={s.hang}><Chu style={{ flex: 1 }}>Giảm theo sản phẩm</Chu><Chu style={{ color: mau.okChu }}>−{tien(o.tong_giam_gia)}</Chu></View>}
+              {o.uu_dai?.khuyen_mai_hoa_don && <View style={s.hang}><Chu style={{ flex: 1 }}>{o.uu_dai.khuyen_mai_hoa_don.ten}</Chu><Chu style={{ color: mau.okChu }}>−{tien(o.uu_dai.khuyen_mai_hoa_don.so_tien)}</Chu></View>}
+              {o.uu_dai?.voucher && <View style={s.hang}><Chu style={{ flex: 1 }}>Voucher {o.uu_dai.voucher.ma_code}</Chu><Chu style={{ color: mau.okChu }}>−{tien(o.uu_dai.voucher.so_tien)}</Chu></View>}
+              <View style={s.hang}><Chu kieu="tieuMuc" style={{ flex: 1 }}>{o.uu_dai ? 'Khách phải trả' : 'Tạm tính'}</Chu><Chu kieu="tieuMuc">{tien(o.uu_dai?.tong_phai_tra ?? o.tong_tien_tam_tinh)}</Chu></View>
+              {mo && (
+                <View style={s.hang}>
+                  <Ionicons name="pricetag-outline" size={18} color={mau.muted} />
+                  <Chu kieu="nhan" style={{ flex: 1 }}>{o.ma_voucher ? `Voucher ${o.uu_dai?.voucher?.ma_code ?? ''}`.trim() : 'Chưa có voucher'}</Chu>
+                  {o.ma_voucher ? <Pressable accessibilityRole="button" accessibilityLabel="Bỏ voucher" onPress={() => chay(() => boVoucher(ma))} style={s.nutPhu}><Chu kieu="nhan" style={{ color: mau.loi }}>Bỏ voucher</Chu></Pressable>
+                    : <Pressable accessibilityRole="button" accessibilityLabel="Nhập voucher" onPress={() => setHop({ loai: 'voucher' })} style={s.nutPhu}><Chu kieu="nhan" style={{ color: mau.teal }}>Nhập voucher</Chu></Pressable>}
+                </View>
+              )}
+              {o.uu_dai?.canh_bao_voucher && <Chu kieu="nho" style={{ color: mau.loi }}>{o.uu_dai.canh_bao_voucher.thong_bao}. Bỏ voucher hoặc thêm món.</Chu>}
             </The>
 
             {mo ? (
@@ -136,7 +148,7 @@ export default function ChiTietOrder() {
         <HopXacNhan hien tieuDe="Xóa món?" noiDung={`Xóa ${hop.dong.ten_san_pham} khỏi order.${loiHop ? ` ${loiHop}` : ''}`} nhanXacNhan="Xóa món" nguyHiem onHuy={dong} onXacNhan={() => chay(() => xoaDong(ma, hop.dong.ma_chi_tiet))} />
       ))}
       {o && hop?.loai === 'thanhToan' && (
-        <HopThanhToan key="tt" hien tong={o.tong_tien_tam_tinh} tenKhach={o.ten_khach_hang} loi={loiHop} dangXuLy={dang} onHuy={dong}
+        <HopThanhToan key="tt" hien tong={o.uu_dai?.tong_phai_tra ?? o.tong_tien_tam_tinh} tenKhach={o.ten_khach_hang} loi={loiHop} dangXuLy={dang} onHuy={dong}
           onXacNhan={(pt) => chay(async () => { setVuaTT(await thanhToan(ma, pt)); })} />
       )}
       {hop?.loai === 'khach' && (
@@ -145,6 +157,10 @@ export default function ChiTietOrder() {
           catch (e) { if (e instanceof ApiError && e.ma === 'HOA_DON_DA_DONG') { dong(); taiNgam(); } throw e; } // order vừa bị đóng ở nơi khác
         }} />
       )}
+      {hop?.loai === 'voucher' && <HopVoucher hien onHuy={dong} onApDung={async (c) => {
+        try { await nhapVoucher(ma, c); dong(); taiNgam(); }
+        catch (e) { if (e instanceof ApiError && e.ma === 'HOA_DON_DA_DONG') { dong(); taiNgam(); } throw e; }
+      }} />}
       {hop?.loai === 'phucVu' && <HopXacNhan hien tieuDe="Đã phục vụ?" noiDung={`Đánh dấu Order #${o?.so_thu_tu} đã phục vụ khách.${loiHop ? ` ${loiHop}` : ''}`} nhanXacNhan="Đã phục vụ" onHuy={dong} onXacNhan={() => chay(() => daPhucVu(ma))} />}
       {o && hop?.loai === 'huy' && (pha ? (
         <HopDaLam key="huy" hien tieuDe={`Hủy Order #${o.so_thu_tu}?`} noiDung={`Nếu đã pha xong ly nào thì chọn số ly; nguyên liệu của ly đó vẫn bị trừ, phần còn lại trả về kho.${loiHop ? `\n${loiHop}` : ''}`}

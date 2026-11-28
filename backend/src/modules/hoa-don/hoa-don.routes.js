@@ -5,6 +5,7 @@ const validate = require('../../middlewares/validate');
 const xacThuc = require('../../middlewares/xac-thuc');
 const controller = require('./hoa-don.controller');
 const schema = require('./hoa-don.schema');
+const uuDaiSchema = require('../uu-dai-hoa-don/uu-dai.schema');
 
 router.use(xacThuc);
 router.post('/', validate({ body: schema.taoOrder }), controller.tao);                  // POS-02
@@ -16,6 +17,8 @@ router.patch('/:ma/trang-thai', validate({ params: schema.ma, body: schema.doiTr
 router.post('/:ma/huy', validate({ params: schema.ma, body: schema.huy }), controller.huy);                                                     // POS-09
 router.post('/:ma/thanh-toan', validate({ params: schema.ma, body: schema.thanhToan }), controller.thanhToan);                // POS-08
 router.post('/:ma/khach-hang', validate({ params: schema.ma, body: schema.ganKhach }), controller.ganKhach);                  // POS-06
+router.post('/:ma/voucher', validate({ params: schema.ma, body: uuDaiSchema.nhapVoucher }), controller.nhapVoucher);   // nhập voucher cho order đang mở
+router.delete('/:ma/voucher', validate({ params: schema.ma }), controller.boVoucher);                                          // bỏ voucher
 router.get('/:ma', validate({ params: schema.ma }), controller.chiTiet);                                                      // POS-11
 
 module.exports = router;

@@ -20,13 +20,13 @@ async function doanhThuTheoKy(loc, nhom, conn = pool) {
     `SELECT ${ky} AS ky, COUNT(*) AS so_don, SUM(tong_tien) AS doanh_thu FROM HoaDonDaThanhToan ${where(dk)} GROUP BY ky ORDER BY ky`, tham);
   return rows.map(r => ({ ky: r.ky, so_don: Number(r.so_don), doanh_thu: Number(r.doanh_thu) }));
 }
-// BC-02: doanh_thu của dòng = so_luong * don_gia - giam_gia (giam_gia đã là tổng giảm của dòng)
+// BC-02: doanh_thu của dòng = so_luong * don_gia - giam_gia (giảm theo sản phẩm) - giam_gia_hd (phần giảm cấp hóa đơn đã phân bổ vào dòng), nên tổng các dòng = doanh thu hóa đơn
 // xep_theo: 'so_luong' (mặc định, như cũ) hoặc 'doanh_thu' (top theo TỔNG THU). Chỉ nhận hai giá trị trong whitelist nên ghép vào ORDER BY an toàn.
 const XEP_SP = { so_luong: 'so_luong DESC, doanh_thu DESC', doanh_thu: 'doanh_thu DESC, so_luong DESC' };
 async function sanPhamBanChay(loc, top, xepTheo = 'so_luong', conn = pool) {
   const { dk, tham } = dieuKienNgay('p.thoi_gian_thanh_toan', loc);
   const [rows] = await conn.query(
-    `SELECT s.ma_san_pham, s.ten_san_pham, SUM(c.so_luong) AS so_luong, SUM(c.so_luong * c.don_gia - c.giam_gia) AS doanh_thu
+    `SELECT s.ma_san_pham, s.ten_san_pham, SUM(c.so_luong) AS so_luong, SUM(c.so_luong * c.don_gia - c.giam_gia - c.giam_gia_hd) AS doanh_thu
      FROM ChiTietHoaDon c JOIN HoaDonDaThanhToan p ON p.ma_hoa_don = c.ma_hoa_don JOIN SanPham s ON s.ma_san_pham = c.ma_san_pham
      ${where(dk)} GROUP BY s.ma_san_pham, s.ten_san_pham ORDER BY ${XEP_SP[xepTheo]}, s.ma_san_pham ASC LIMIT ?`, [...tham, top]);
   return rows.map(r => ({ ...r, so_luong: Number(r.so_luong), doanh_thu: Number(r.doanh_thu) }));
@@ -35,7 +35,7 @@ async function sanPhamBanChay(loc, top, xepTheo = 'so_luong', conn = pool) {
 async function doanhThuTheoDanhMuc(loc, conn = pool) {
   const { dk, tham } = dieuKienNgay('p.thoi_gian_thanh_toan', loc);
   const [rows] = await conn.query(
-    `SELECT d.ma_danh_muc, d.ten_danh_muc, SUM(c.so_luong * c.don_gia - c.giam_gia) AS doanh_thu
+    `SELECT d.ma_danh_muc, d.ten_danh_muc, SUM(c.so_luong * c.don_gia - c.giam_gia - c.giam_gia_hd) AS doanh_thu
      FROM ChiTietHoaDon c JOIN HoaDonDaThanhToan p ON p.ma_hoa_don = c.ma_hoa_don
      JOIN SanPham s ON s.ma_san_pham = c.ma_san_pham JOIN DanhMuc d ON d.ma_danh_muc = s.ma_danh_muc
      ${where(dk)} GROUP BY d.ma_danh_muc, d.ten_danh_muc ORDER BY doanh_thu DESC, d.ma_danh_muc ASC`, tham);

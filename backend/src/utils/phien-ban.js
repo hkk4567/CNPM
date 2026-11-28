@@ -14,6 +14,8 @@ const TIEN_TO = {
   '/danh-muc': 'san-pham',
   '/nhan-su': 'nhan-su',
   '/khuyen-mai': 'khuyen-mai',
+  '/khuyen-mai-hoa-don': 'khuyen-mai',   // ưu đãi cấp hóa đơn dùng chung nhóm với khuyến mãi theo sản phẩm
+  '/voucher': 'khuyen-mai',
   '/khach-hang': 'khach-hang',
 };
 const NHOM = [...new Set(Object.values(TIEN_TO))];

@@ -11,7 +11,7 @@ SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS HoaDonDaThanhToan, ChiTietHoaDonKhuyenMai, ChiTietNhap, PhieuNhap, CongThuc, NguyenLieu, NhaCungCap,
   PhanCong, TaiKhoan, NhanVien, CaLamViec, ChiTietHoaDon, HoaDon,
-  KhuyenMaiSanPham, KhuyenMai, KhachHang, SanPham, DanhMuc;
+  KhuyenMaiSanPham, KhuyenMai, KhuyenMaiHoaDon, Voucher, KhachHang, SanPham, DanhMuc;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ---------- BÁN HÀNG ----------
@@ -79,6 +79,49 @@ CREATE TABLE PhanCong (
   CONSTRAINT fk_phancong_ca       FOREIGN KEY (ma_ca)        REFERENCES CaLamViec(ma_ca)
 ) ENGINE=InnoDB;
 
+-- ---------- ƯU ĐÃI CẤP HÓA ĐƠN ----------
+-- Hai loại giảm trên CẢ ĐƠN (khác KhuyenMai = giảm theo sản phẩm). Thứ tự tính khi thanh toán: giảm theo sản phẩm -> khuyến mãi hóa đơn
+-- (tự động, chọn một khuyến mãi lợi nhất) -> voucher (nhân viên nhập mã) tính trên số còn lại. Luôn làm tròn xuống đồng, tổng giảm không vượt tiền hàng.
+CREATE TABLE KhuyenMaiHoaDon (
+  ma_km_hoa_don   INT AUTO_INCREMENT PRIMARY KEY,
+  ten_khuyen_mai  VARCHAR(150) NOT NULL,
+  loai_giam       ENUM('phan_tram','so_tien') NOT NULL,
+  gia_tri_giam    DECIMAL(12,2) NOT NULL,
+  don_toi_thieu   DECIMAL(12,2) NOT NULL DEFAULT 0,          -- chỉ áp khi tiền hàng (sau giảm theo sản phẩm) >= mức này
+  giam_toi_da     DECIMAL(12,2) NULL,                        -- trần số tiền giảm (NULL = không giới hạn)
+  ngay_bat_dau    DATETIME NOT NULL,
+  ngay_ket_thuc   DATETIME NOT NULL,
+  CONSTRAINT ck_kmhd_gia_tri CHECK (gia_tri_giam > 0),
+  CONSTRAINT ck_kmhd_phan_tram CHECK (loai_giam <> 'phan_tram' OR gia_tri_giam <= 100),
+  CONSTRAINT ck_kmhd_toi_thieu CHECK (don_toi_thieu >= 0),
+  CONSTRAINT ck_kmhd_toi_da CHECK (giam_toi_da IS NULL OR giam_toi_da > 0),
+  CONSTRAINT ck_kmhd_ngay CHECK (ngay_bat_dau < ngay_ket_thuc)
+) ENGINE=InnoDB;
+
+CREATE TABLE Voucher (
+  ma_voucher      INT AUTO_INCREMENT PRIMARY KEY,
+  ma_code         VARCHAR(30) NOT NULL,                      -- mã nhân viên nhập, lưu IN HOA, duy nhất
+  ten_voucher     VARCHAR(150) NOT NULL,
+  loai_giam       ENUM('phan_tram','so_tien') NOT NULL,
+  gia_tri_giam    DECIMAL(12,2) NOT NULL,
+  don_toi_thieu   DECIMAL(12,2) NOT NULL DEFAULT 0,
+  giam_toi_da     DECIMAL(12,2) NULL,
+  ngay_bat_dau    DATETIME NOT NULL,
+  ngay_ket_thuc   DATETIME NOT NULL,
+  so_luot_toi_da   INT NULL,                                 -- tổng số lượt (hóa đơn đã thanh toán) tối đa của voucher; NULL = không giới hạn
+  moi_khach_toi_da INT NULL,                                 -- mỗi khách thành viên dùng tối đa bao nhiêu lần; NULL = không giới hạn (khi có giá trị, order phải gắn khách)
+  chu_ky_ngay      INT NULL,                                 -- khoảng thời gian tính giới hạn theo khách: N ngày gần nhất; NULL = cả thời gian hiệu lực của voucher
+  UNIQUE KEY uq_voucher_code (ma_code),
+  CONSTRAINT ck_vc_luot CHECK (so_luot_toi_da IS NULL OR so_luot_toi_da > 0),
+  CONSTRAINT ck_vc_moi_khach CHECK (moi_khach_toi_da IS NULL OR moi_khach_toi_da > 0),
+  CONSTRAINT ck_vc_chu_ky CHECK (chu_ky_ngay IS NULL OR (chu_ky_ngay > 0 AND moi_khach_toi_da IS NOT NULL)),
+  CONSTRAINT ck_vc_gia_tri CHECK (gia_tri_giam > 0),
+  CONSTRAINT ck_vc_phan_tram CHECK (loai_giam <> 'phan_tram' OR gia_tri_giam <= 100),
+  CONSTRAINT ck_vc_toi_thieu CHECK (don_toi_thieu >= 0),
+  CONSTRAINT ck_vc_toi_da CHECK (giam_toi_da IS NULL OR giam_toi_da > 0),
+  CONSTRAINT ck_vc_ngay CHECK (ngay_bat_dau < ngay_ket_thuc)
+) ENGINE=InnoDB;
+
 -- ---------- HÓA ĐƠN ----------
 CREATE TABLE HoaDon (
   ma_hoa_don              INT AUTO_INCREMENT PRIMARY KEY,
@@ -90,13 +133,15 @@ CREATE TABLE HoaDon (
                           NOT NULL DEFAULT 'dang_pha_che',
   phuong_thuc_thanh_toan  ENUM('tien_mat','chuyen_khoan','vi') NULL,
   tong_tien               DECIMAL(12,2) NOT NULL DEFAULT 0,
+  ma_voucher              INT NULL,                          -- voucher nhân viên đã nhập cho order đang mở (kiểm tra lại lúc thanh toán)
   CONSTRAINT ck_hoadon_tong CHECK (tong_tien >= 0),
   KEY idx_hoadon_khachhang (ma_khach_hang),
   KEY idx_hoadon_nhanvien  (ma_nhan_vien),
   KEY idx_hoadon_thoigian  (thoi_gian_tao),                  -- báo cáo theo ngày, danh sách order hôm nay
   KEY idx_hoadon_trangthai (trang_thai),
   CONSTRAINT fk_hoadon_khachhang FOREIGN KEY (ma_khach_hang) REFERENCES KhachHang(ma_khach_hang),
-  CONSTRAINT fk_hoadon_nhanvien  FOREIGN KEY (ma_nhan_vien)  REFERENCES NhanVien(ma_nhan_vien)
+  CONSTRAINT fk_hoadon_nhanvien  FOREIGN KEY (ma_nhan_vien)  REFERENCES NhanVien(ma_nhan_vien),
+  CONSTRAINT fk_hoadon_voucher   FOREIGN KEY (ma_voucher)    REFERENCES Voucher(ma_voucher)
 ) ENGINE=InnoDB;
 
 -- ---------- KHUYẾN MÃI ----------
@@ -128,9 +173,10 @@ CREATE TABLE ChiTietHoaDon (
   so_luong       INT NOT NULL,
   don_gia        DECIMAL(12,2) NOT NULL,                     -- snapshot giá lúc bán
   giam_gia       DECIMAL(12,2) NOT NULL DEFAULT 0,           -- snapshot TỔNG số tiền đã giảm của dòng = so_luong * tổng mức giảm mỗi ly (chi tiết từng mã: ChiTietHoaDonKhuyenMai)
+  giam_gia_hd    DECIMAL(12,2) NOT NULL DEFAULT 0,           -- phần giảm cấp HÓA ĐƠN (khuyến mãi hóa đơn + voucher) phân bổ theo tỷ lệ vào dòng này lúc thanh toán; để báo cáo theo sản phẩm/danh mục vẫn khớp doanh thu
   ghi_chu        VARCHAR(255) NULL,
   CONSTRAINT ck_cthd_soluong CHECK (so_luong >= 1),
-  CONSTRAINT ck_cthd_gia CHECK (don_gia >= 0 AND giam_gia >= 0),
+  CONSTRAINT ck_cthd_gia CHECK (don_gia >= 0 AND giam_gia >= 0 AND giam_gia_hd >= 0),
   KEY idx_cthd_hoadon   (ma_hoa_don),
   KEY idx_cthd_sanpham  (ma_san_pham),
   CONSTRAINT fk_cthd_hoadon    FOREIGN KEY (ma_hoa_don)    REFERENCES HoaDon(ma_hoa_don),
@@ -219,9 +265,15 @@ CREATE TABLE HoaDonDaThanhToan (
     thoi_gian_thanh_toan DATETIME DEFAULT CURRENT_TIMESTAMP,
     phuong_thuc_thanh_toan VARCHAR(50) NOT NULL,
     tong_tien_hang DECIMAL(12,2) NOT NULL,
-    tong_giam_gia DECIMAL(12,2) DEFAULT 0,
-    tong_tien DECIMAL(12,2) NOT NULL,
+    tong_giam_gia DECIMAL(12,2) DEFAULT 0,                 -- giảm theo SẢN PHẨM
+    giam_gia_hoa_don DECIMAL(12,2) NOT NULL DEFAULT 0,     -- giảm do khuyến mãi hóa đơn (tự động)
+    giam_gia_voucher DECIMAL(12,2) NOT NULL DEFAULT 0,     -- giảm do voucher
+    ma_km_hoa_don INT NULL,
+    ma_voucher INT NULL,
+    tong_tien DECIMAL(12,2) NOT NULL,                      -- = tong_tien_hang - tong_giam_gia - giam_gia_hoa_don - giam_gia_voucher
     diem_cong INT DEFAULT 0,
+    FOREIGN KEY (ma_km_hoa_don) REFERENCES KhuyenMaiHoaDon(ma_km_hoa_don),
+    FOREIGN KEY (ma_voucher) REFERENCES Voucher(ma_voucher),
     FOREIGN KEY (ma_hoa_don) REFERENCES HoaDon(ma_hoa_don),
     FOREIGN KEY (ma_khach_hang) REFERENCES KhachHang(ma_khach_hang),
     FOREIGN KEY (ma_nhan_vien) REFERENCES NhanVien(ma_nhan_vien)

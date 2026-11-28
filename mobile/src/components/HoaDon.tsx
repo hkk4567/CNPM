@@ -53,7 +53,9 @@ export function HoaDonDaThanhToan({ o, vuaTT, onOrderMoi, onVeDanhSach }: { o: O
         ))}
         <DuongDut khuyet />
         <Dong nhan="Tiền hàng" giaTri={tien(o.tong_tien_hang)} />
-        {o.tong_giam_gia > 0 && <Dong nhan="Giảm giá" giaTri={`−${tien(o.tong_giam_gia)}`} mauChu={mau.okChu} />}
+        {o.tong_giam_gia > 0 && <Dong nhan="Giảm theo sản phẩm" giaTri={`−${tien(o.tong_giam_gia)}`} mauChu={mau.okChu} />}
+        {o.uu_dai?.khuyen_mai_hoa_don && <Dong nhan={o.uu_dai.khuyen_mai_hoa_don.ten} giaTri={`−${tien(o.uu_dai.khuyen_mai_hoa_don.so_tien)}`} mauChu={mau.okChu} />}
+        {o.uu_dai?.voucher && <Dong nhan={`Voucher ${o.uu_dai.voucher.ma_code}`} giaTri={`−${tien(o.uu_dai.voucher.so_tien)}`} mauChu={mau.okChu} />}
         <View style={{ height: 6 }} />
         <Dong nhan="Tổng tiền" giaTri={tien(tong)} dam />
         <DuongDut khuyet />

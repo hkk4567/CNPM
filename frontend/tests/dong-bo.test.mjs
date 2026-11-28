@@ -23,7 +23,7 @@ test('mapping: mọi nhóm của backend đều có ở frontend và ngược l�
 });
 
 test('mỗi hàm ghi ở web làm cũ nhãn nằm trong nhóm backend tương ứng (backend bump -> không bỏ sót)', () => {
-  const nhomCuaGhi = { nguyenLieu: 'kho', ncc: 'kho', phieuNhap: 'kho', danhMuc: 'san-pham', sanPham: 'san-pham', congThuc: 'kho', nhanVien: 'nhan-su', ca: 'nhan-su', phanCong: 'nhan-su', khuyenMai: 'khuyen-mai', khachHang: 'khach-hang' };
+  const nhomCuaGhi = { nguyenLieu: 'kho', ncc: 'kho', phieuNhap: 'kho', danhMuc: 'san-pham', sanPham: 'san-pham', congThuc: 'kho', nhanVien: 'nhan-su', ca: 'nhan-su', phanCong: 'nhan-su', khuyenMai: 'khuyen-mai', uuDai: 'khuyen-mai', khachHang: 'khach-hang' };
   for (const [ghi, ds] of Object.entries(KHI_GHI)) {
     assert.ok(nhomCuaGhi[ghi], `chưa khai báo nhóm backend cho KHI_GHI.${ghi}`);
     for (const n of ds) assert.ok(NHOM_MAY_CHU[nhomCuaGhi[ghi]].includes(n), `KHI_GHI.${ghi} làm cũ "${n}" nhưng nhóm backend "${nhomCuaGhi[ghi]}" không có nhãn đó`);

@@ -12,11 +12,21 @@ export type DongOrder = {
   ghi_chu: string | null; thanh_tien: number;
   khuyen_mai: { ma_khuyen_mai: number; ten_khuyen_mai: string; muc_giam_moi_ly: number }[];
 };
+// Ưu đãi cấp hóa đơn: khuyến mãi hóa đơn (tự áp) + voucher (nhân viên nhập mã). Order đang mở: tính xem trước; đã thanh toán: số đã chốt.
+export type UuDai = {
+  tien_sau_giam_san_pham: number;
+  khuyen_mai_hoa_don: { ma: number; ten: string; so_tien: number } | null;
+  voucher: { ma: number; ma_code: string; ten: string; so_tien: number } | null;
+  tong_giam: number; tong_phai_tra: number;
+  canh_bao_voucher: { ma: string; thong_bao: string } | null; // voucher đang gắn nhưng không còn dùng được (hết hạn, chưa đủ đơn tối thiểu...)
+};
 export type Order = {
   ma_hoa_don: number; so_thu_tu: number; thoi_gian_tao: string; trang_thai: TrangThai; phuong_thuc_thanh_toan: string | null;
   ma_khach_hang: number | null; ten_khach_hang: string | null; ma_nhan_vien: number; ten_nhan_vien: string;
   chi_tiet: DongOrder[]; tong_tien_hang: number; tong_giam_gia: number; tong_tien_tam_tinh: number; tong_tien: number | null;
   canh_bao_kho?: CanhBaoKho[];
+  ma_voucher?: number | null;
+  uu_dai?: UuDai | null;
 };
 export type DaLam = { ma_chi_tiet: number; so_luong: number }[];
 
@@ -48,3 +58,7 @@ export const DIEM_MOI_VND = 10000;
 export type KetQuaThanhToan = { hoa_don: Order; diem_cong: number; diem_hien_tai: number | null };
 export const thanhToan = (ma: number, phuong_thuc_thanh_toan: PhuongThuc) =>
   http.post<KetQuaThanhToan>(`/hoa-don/${ma}/thanh-toan`, { phuong_thuc_thanh_toan });
+
+// Voucher (mỗi order tối đa 1). Lỗi 409 kèm mã VOUCHER_HET_HAN / VOUCHER_CHUA_BAT_DAU / VOUCHER_CHUA_DU_DON_TOI_THIEU..., 404 nếu mã không tồn tại.
+export const nhapVoucher = (ma: number, ma_code: string) => http.post<Order>(`/hoa-don/${ma}/voucher`, { ma_code: ma_code.trim().toUpperCase() });
+export const boVoucher = (ma: number) => http.xoa<Order>(`/hoa-don/${ma}/voucher`);

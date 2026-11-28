@@ -49,10 +49,15 @@ async function tongGiamMoiLy(maChiTiet, conn = pool) {
 async function layHoaDon(ma, conn = pool) {
   const [hd] = await conn.query(
     `SELECT hd.ma_hoa_don, hd.so_thu_tu, hd.thoi_gian_tao, hd.trang_thai, hd.phuong_thuc_thanh_toan, hd.tong_tien,
-            hd.ma_khach_hang, kh.ten_khach_hang, hd.ma_nhan_vien, nv.ho_ten AS ten_nhan_vien
+            hd.ma_khach_hang, kh.ten_khach_hang, hd.ma_nhan_vien, nv.ho_ten AS ten_nhan_vien,
+            hd.ma_voucher, vc.ma_code AS ma_code_voucher, vc.ten_voucher,
+            p.giam_gia_hoa_don AS da_chot_giam_hoa_don, p.giam_gia_voucher AS da_chot_giam_voucher, p.ma_km_hoa_don, km.ten_khuyen_mai AS ten_km_hoa_don
      FROM HoaDon hd
      JOIN NhanVien nv ON nv.ma_nhan_vien = hd.ma_nhan_vien
      LEFT JOIN KhachHang kh ON kh.ma_khach_hang = hd.ma_khach_hang
+     LEFT JOIN Voucher vc ON vc.ma_voucher = hd.ma_voucher
+     LEFT JOIN HoaDonDaThanhToan p ON p.ma_hoa_don = hd.ma_hoa_don
+     LEFT JOIN KhuyenMaiHoaDon km ON km.ma_km_hoa_don = p.ma_km_hoa_don
      WHERE hd.ma_hoa_don = ?`, [ma]);
   if (!hd[0]) return null;
   const [chiTiet] = await conn.query(
@@ -126,7 +131,7 @@ async function danhSach({ ngay, tu_ngay, den_ngay, trang_thai, ma_nhan_vien, toa
 // ---------- Chỉnh sửa order (POS-03/04/05/07/09) ----------
 // Khóa dòng hóa đơn đến hết transaction: các thao tác sửa/thanh toán trên CÙNG hóa đơn chạy nối tiếp nhau.
 async function khoaHoaDon(ma, conn) {
-  const [rows] = await conn.query('SELECT ma_hoa_don, trang_thai FROM HoaDon WHERE ma_hoa_don = ? FOR UPDATE', [ma]);
+  const [rows] = await conn.query('SELECT ma_hoa_don, trang_thai, ma_voucher, ma_khach_hang FROM HoaDon WHERE ma_hoa_don = ? FOR UPDATE', [ma]);
   return rows[0] || null;
 }
 
@@ -162,7 +167,8 @@ async function doiTrangThai(ma, trangThai, conn = pool) {
 }
 
 // POS-08: chốt thanh toán. 
-async function chotThanhToan(ma, phuongThuc, tongTien, diemCong = 0, conn) {
+// uuDai = { giamHoaDon, giamVoucher, maKmHoaDon, maVoucher }: phần giảm cấp hóa đơn đã tính ở service (chụp vào HoaDonDaThanhToan)
+async function chotThanhToan(ma, phuongThuc, tongTien, diemCong = 0, uuDai = {}, conn) {
   const [r] = await conn.query(
     `UPDATE HoaDon 
      SET trang_thai = 'da_thanh_toan', 
@@ -185,10 +191,11 @@ async function chotThanhToan(ma, phuongThuc, tongTien, diemCong = 0, conn) {
       `INSERT INTO HoaDonDaThanhToan (
           ma_hoa_don, ma_khach_hang, ma_nhan_vien, so_thu_tu,
           thoi_gian_tao, phuong_thuc_thanh_toan, tong_tien_hang,
-          tong_giam_gia, tong_tien, diem_cong
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          tong_giam_gia, giam_gia_hoa_don, giam_gia_voucher, ma_km_hoa_don, ma_voucher, tong_tien, diem_cong
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [h.ma_hoa_don, h.ma_khach_hang, h.ma_nhan_vien, h.so_thu_tu, h.thoi_gian_tao, phuongThuc,
-        h.tien_hang === null ? h.tong_tien : h.tien_hang, h.giam === null ? 0 : h.giam, h.tong_tien, diemCong]);
+        h.tien_hang === null ? h.tong_tien : h.tien_hang, h.giam === null ? 0 : h.giam,
+        uuDai.giamHoaDon ?? 0, uuDai.giamVoucher ?? 0, uuDai.maKmHoaDon ?? null, uuDai.maVoucher ?? null, h.tong_tien, diemCong]);
   }
 
   return r.affectedRows;
@@ -201,7 +208,18 @@ async function laHoaDonHomNay(ma, conn = pool) {
   return rows.length > 0;
 }
 
+// Voucher của order đang mở (null = bỏ voucher)
+async function datVoucher(ma, maVoucher, conn = pool) {
+  await conn.query('UPDATE HoaDon SET ma_voucher = ? WHERE ma_hoa_don = ?', [maVoucher, ma]);
+}
+
+// Lúc thanh toán: ghi phần giảm cấp hóa đơn đã phân bổ vào từng dòng. phan = [[ma_chi_tiet, so_tien], ...]
+async function datGiamGiaHoaDon(phan, conn) {
+  for (const [maChiTiet, soTien] of phan) await conn.query('UPDATE ChiTietHoaDon SET giam_gia_hd = ? WHERE ma_chi_tiet = ?', [soTien, maChiTiet]);
+}
+
 module.exports = {
+  datVoucher, datGiamGiaHoaDon,
   chotThanhToan, laHoaDonHomNay,
   homNay, soThuTuTiepTheo, taoHoaDon, themChiTiet, layHoaDon, danhSach,
   themKhuyenMaiDong, tongGiamMoiLy, khoaHoaDon, layDongCuaHoaDon, timDong, suaDong, xoaDong, doiTrangThai, ganKhach,
