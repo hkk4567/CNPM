@@ -39,6 +39,8 @@ async function xacThucToken(token) {
       ? loi.chuaDangNhap('TOKEN_HET_HAN', 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại')
       : loi.chuaDangNhap('TOKEN_KHONG_HOP_LE', 'Token không hợp lệ');
   }
+  // Token khách đặt hàng (có `loai`) dùng chung khóa ký nhưng `sub` là mã KHÁCH: tuyệt đối không được coi là mã tài khoản nhân viên
+  if (payload.loai) throw loi.chuaDangNhap('TOKEN_KHONG_HOP_LE', 'Token không hợp lệ');
   const tk = await repo.timTheoMaTaiKhoan(Number(payload.sub));
   if (!tk || tk.trang_thai !== 'dang_lam') throw loi.chuaDangNhap('TOKEN_KHONG_HOP_LE', 'Tài khoản không còn hiệu lực');
   return trichNguoiDung(tk);

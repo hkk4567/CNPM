@@ -8,7 +8,7 @@ import { caiBackendGia } from './du-lieu-gia.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const GOC = process.env.URL || 'http://localhost:4173';
+const GOC = process.env.URL || 'http://localhost:4173/quan-ly';
 const trinhDuyet = await chromium.launch();
 let loi = 0;
 const kiemTra = (dk, mota) => { if (!dk) { loi++; console.error('FAIL:', mota); } else console.log('ok  :', mota); };

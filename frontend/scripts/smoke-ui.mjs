@@ -5,7 +5,7 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 
-const GOC = process.env.URL || 'http://localhost:4173';
+const GOC = process.env.URL || 'http://localhost:4173/quan-ly';
 const RA = new URL('./anh-smoke/', import.meta.url).pathname;
 fs.mkdirSync(RA, { recursive: true });
 

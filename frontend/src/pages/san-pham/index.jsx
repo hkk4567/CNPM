@@ -13,6 +13,7 @@ import DanhMucDialog from './DanhMucDialog.jsx';
 import { nguonSanPhamBang, nguonSanPhamMayChu, nguonDanhMuc, nguonMenu } from '../../api/san-pham.api.js';
 import { nguonNguyenLieuBang } from '../../api/kho.api.js';
 import { tien } from '../../utils/format.js';
+import { urlAnh } from '../../api/http.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
 const MOI_TRANG = 10;
@@ -43,6 +44,9 @@ export default function SanPham() {
       <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.35 }}>
         <strong>{d.ten_san_pham}</strong><span className="goi-y">{d.ten_danh_muc}</span>
       </span>
+    ) },
+    { khoa: 'hinh_anh', tieuDe: 'Ảnh', hienThi: d => (
+      d.hinh_anh ? <img className="sp-thumb" src={urlAnh(d.hinh_anh)} alt="" loading="lazy" /> : <span className="sp-thumb sp-thumb-trong" aria-label="Chưa có ảnh">–</span>
     ) },
     { khoa: 'gia_ban', tieuDe: 'Giá bán', canPhai: true, hienThi: d => tien(d.gia_ban) },
     { khoa: 'km', tieuDe: 'Khuyến mãi', hienThi: d => {
@@ -121,7 +125,7 @@ export default function SanPham() {
           {xemRe && <SanPhamXem key={xemRe.ma_san_pham} sp={xemRe} thongTinMenu={thongTinMenu.get(xemRe.ma_san_pham)} dangTaiMenu={mn.loading} />}
           <div hidden={Boolean(xemRe)}>
             {chon === null ? (
-              <aside className="the panel panel-rong">Chọn một sản phẩm trong bảng để sửa, hoặc bấm “Thêm sản phẩm”.</aside>
+              <aside className="the panel panel-rong panel-on-dinh">Chọn một sản phẩm trong bảng để sửa, hoặc bấm “Thêm sản phẩm”.</aside>
             ) : (chon === 'them' || spDangChon) && (
               <SanPhamPanel key={chon} sanPham={chon === 'them' ? null : spDangChon} danhMuc={dm.data ?? []} nguyenLieu={nl.data ?? []}
                             onDong={() => setChon(null)}

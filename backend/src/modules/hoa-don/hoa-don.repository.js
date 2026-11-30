@@ -15,10 +15,10 @@ async function soThuTuTiepTheo(conn) {
   return Number(rows[0].n);
 }
 
-async function taoHoaDon({ ma_khach_hang, ma_nhan_vien, so_thu_tu }, conn = pool) {
+async function taoHoaDon({ ma_khach_hang, ma_nhan_vien, so_thu_tu, nguon = 'quay' }, conn = pool) {
   const [r] = await conn.query(
-    'INSERT INTO HoaDon (ma_khach_hang, ma_nhan_vien, so_thu_tu) VALUES (?, ?, ?)',
-    [ma_khach_hang ?? null, ma_nhan_vien, so_thu_tu]);
+    'INSERT INTO HoaDon (ma_khach_hang, ma_nhan_vien, so_thu_tu, nguon) VALUES (?, ?, ?, ?)',
+    [ma_khach_hang ?? null, ma_nhan_vien, so_thu_tu, nguon]);
   return r.insertId;
 }
 
@@ -49,11 +49,13 @@ async function tongGiamMoiLy(maChiTiet, conn = pool) {
 async function layHoaDon(ma, conn = pool) {
   const [hd] = await conn.query(
     `SELECT hd.ma_hoa_don, hd.so_thu_tu, hd.thoi_gian_tao, hd.trang_thai, hd.phuong_thuc_thanh_toan, hd.tong_tien,
-            hd.ma_khach_hang, kh.ten_khach_hang, hd.ma_nhan_vien, nv.ho_ten AS ten_nhan_vien,
+            hd.ma_khach_hang, kh.ten_khach_hang, kh.so_dien_thoai AS so_dien_thoai_khach, hd.ma_nhan_vien, nv.ho_ten AS ten_nhan_vien,
+            hd.nguon, hd.ma_nhan_vien_phuc_vu, pv.ho_ten AS ten_nhan_vien_phuc_vu, hd.thoi_gian_phuc_vu,
             hd.ma_voucher, vc.ma_code AS ma_code_voucher, vc.ten_voucher,
             p.giam_gia_hoa_don AS da_chot_giam_hoa_don, p.giam_gia_voucher AS da_chot_giam_voucher, p.ma_km_hoa_don, km.ten_khuyen_mai AS ten_km_hoa_don
      FROM HoaDon hd
      JOIN NhanVien nv ON nv.ma_nhan_vien = hd.ma_nhan_vien
+     LEFT JOIN NhanVien pv ON pv.ma_nhan_vien = hd.ma_nhan_vien_phuc_vu
      LEFT JOIN KhachHang kh ON kh.ma_khach_hang = hd.ma_khach_hang
      LEFT JOIN Voucher vc ON vc.ma_voucher = hd.ma_voucher
      LEFT JOIN HoaDonDaThanhToan p ON p.ma_hoa_don = hd.ma_hoa_don
@@ -131,7 +133,7 @@ async function danhSach({ ngay, tu_ngay, den_ngay, trang_thai, ma_nhan_vien, toa
 // ---------- Chỉnh sửa order (POS-03/04/05/07/09) ----------
 // Khóa dòng hóa đơn đến hết transaction: các thao tác sửa/thanh toán trên CÙNG hóa đơn chạy nối tiếp nhau.
 async function khoaHoaDon(ma, conn) {
-  const [rows] = await conn.query('SELECT ma_hoa_don, trang_thai, ma_voucher, ma_khach_hang FROM HoaDon WHERE ma_hoa_don = ? FOR UPDATE', [ma]);
+  const [rows] = await conn.query('SELECT ma_hoa_don, trang_thai, ma_voucher, ma_khach_hang, nguon, ma_nhan_vien_phuc_vu FROM HoaDon WHERE ma_hoa_don = ? FOR UPDATE', [ma]);
   return rows[0] || null;
 }
 
@@ -162,8 +164,31 @@ async function ganKhach(ma, maKhach, conn = pool) {
   await conn.query('UPDATE HoaDon SET ma_khach_hang = ? WHERE ma_hoa_don = ?', [maKhach, ma]);
 }
 
+// Quay về đang pha chế (gọi thêm ly) thì xóa dấu "đã phục vụ" để lần phục vụ sau ghi lại đúng người/giờ.
 async function doiTrangThai(ma, trangThai, conn = pool) {
-  await conn.query('UPDATE HoaDon SET trang_thai = ? WHERE ma_hoa_don = ?', [trangThai, ma]);
+  const xoaDau = trangThai === 'dang_pha_che' ? ', ma_nhan_vien_phuc_vu = NULL, thoi_gian_phuc_vu = NULL' : '';
+  await conn.query(`UPDATE HoaDon SET trang_thai = ?${xoaDau} WHERE ma_hoa_don = ?`, [trangThai, ma]);
+}
+
+// Order ONLINE: người phục vụ được GẮN vào đơn (HoaDon.ma_nhan_vien đổi từ tài khoản ảo "Khách tự đặt (online)" sang nhân viên thật),
+// nên hóa đơn/báo cáo doanh thu theo nhân viên (BC-06) tính cho người này. Order tại quầy giữ nguyên người tạo.
+// "Phục vụ": chỉ đổi khi order còn đang pha chế (điều kiện nằm TRONG câu UPDATE: hai người bấm cùng lúc thì chỉ một người thành công).
+// Trả số dòng đổi được (1 = thành công, 0 = đã có người phục vụ/đã đóng).
+async function danhDauPhucVu(ma, maNhanVien, conn = pool) {
+  const [r] = await conn.query(
+    `UPDATE HoaDon SET trang_thai = 'da_phuc_vu', ma_nhan_vien_phuc_vu = ?, thoi_gian_phuc_vu = NOW(),
+            ma_nhan_vien = IF(nguon = 'online' AND ? IS NOT NULL, ?, ma_nhan_vien)
+     WHERE ma_hoa_don = ? AND trang_thai = 'dang_pha_che'`, [maNhanVien, maNhanVien, maNhanVien, ma]);
+  return r.affectedRows;
+}
+
+// Order khách đặt online: mọi đơn ĐANG CHỜ (không giới hạn ngày, đơn cũ không bị bỏ sót) + đơn đã phục vụ HÔM NAY; cũ nhất trước.
+async function dsMaOrderOnline(conn = pool) {
+  const [rows] = await conn.query(
+    `SELECT ma_hoa_don FROM HoaDon
+     WHERE nguon = 'online' AND (trang_thai = 'dang_pha_che' OR (trang_thai = 'da_phuc_vu' AND thoi_gian_phuc_vu >= CURDATE()))
+     ORDER BY FIELD(trang_thai, 'dang_pha_che', 'da_phuc_vu'), thoi_gian_tao, ma_hoa_don LIMIT 100`);
+  return rows.map(r => r.ma_hoa_don);
 }
 
 // POS-08: chốt thanh toán. 
@@ -209,6 +234,14 @@ async function laHoaDonHomNay(ma, conn = pool) {
 }
 
 // Voucher của order đang mở (null = bỏ voucher)
+// Số order CHƯA thanh toán/hủy của khách đang giữ voucher này (voucher chỉ tính lượt dùng khi thanh toán, nên cần đếm riêng để
+// voucher "mỗi khách N lần" không bị giữ trên nhiều order cùng lúc).
+async function demDonMoGiuVoucher(maKhach, maVoucher, conn = pool) {
+  const [[r]] = await conn.query(
+    "SELECT COUNT(*) AS n FROM HoaDon WHERE ma_khach_hang = ? AND ma_voucher = ? AND trang_thai IN ('dang_pha_che', 'da_phuc_vu')", [maKhach, maVoucher]);
+  return Number(r.n);
+}
+
 async function datVoucher(ma, maVoucher, conn = pool) {
   await conn.query('UPDATE HoaDon SET ma_voucher = ? WHERE ma_hoa_don = ?', [maVoucher, ma]);
 }
@@ -219,8 +252,8 @@ async function datGiamGiaHoaDon(phan, conn) {
 }
 
 module.exports = {
-  datVoucher, datGiamGiaHoaDon,
+  datVoucher, demDonMoGiuVoucher, datGiamGiaHoaDon,
   chotThanhToan, laHoaDonHomNay,
   homNay, soThuTuTiepTheo, taoHoaDon, themChiTiet, layHoaDon, danhSach,
-  themKhuyenMaiDong, tongGiamMoiLy, khoaHoaDon, layDongCuaHoaDon, timDong, suaDong, xoaDong, doiTrangThai, ganKhach,
+  themKhuyenMaiDong, tongGiamMoiLy, khoaHoaDon, layDongCuaHoaDon, timDong, suaDong, xoaDong, doiTrangThai, ganKhach, danhDauPhucVu, dsMaOrderOnline,
 };

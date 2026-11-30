@@ -12,7 +12,7 @@ export default function KhuyenMaiXem({ km, trangThai }) {
   const [lop, nhan] = trangThai[km.trang_thai];
   const o = (ten, giaTri) => <div className="so-lieu"><span>{ten}</span><strong>{giaTri}</strong></div>;
   return (
-    <aside className="the panel panel-xem" aria-label="Chi tiết khuyến mãi (xem nhanh)">
+    <aside className="the panel panel-xem panel-on-dinh" aria-label="Chi tiết khuyến mãi (xem nhanh)">
       <div className="hang-dau">
         <div>
           <h2>{km.ten_khuyen_mai}</h2>

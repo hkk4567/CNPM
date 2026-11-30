@@ -47,6 +47,7 @@
     "smoke-web": "node scripts/smoke-web.mjs",
     "smoke-goi-mon": "node scripts/smoke-goi-mon.mjs",
     "smoke-thanh-toan": "node scripts/smoke-thanh-toan.mjs",
+    "smoke-order-online": "node scripts/smoke-order-online.mjs",
     "smoke-khach": "node scripts/smoke-khach.mjs"
   },
   "private": true

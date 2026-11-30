@@ -24,6 +24,10 @@ export const taoSanPham = d => http.post('/san-pham', d).then(ghi(KHI_GHI.sanPha
 export const suaSanPham = (ma, d) => http.patch(`/san-pham/${ma}`, d).then(ghi(KHI_GHI.sanPham)); // SP-03
 export const xoaSanPham = ma => http.xoa(`/san-pham/${ma}`).then(ghi(KHI_GHI.sanPham));          // SP-04
 
+// SP-06 ảnh: file JPG/PNG/WEBP tối đa 2MB (backend kiểm lại bằng byte đầu file)
+export const datAnhSanPham = (ma, file) => http.taiLen(`/san-pham/${ma}/anh`, file).then(ghi(KHI_GHI.sanPham));
+export const xoaAnhSanPham = ma => http.xoa(`/san-pham/${ma}/anh`).then(ghi(KHI_GHI.sanPham));
+
 // Công thức (route nằm ở module kho)
 export const xemCongThuc = ma => http.get(`/kho/cong-thuc/${ma}`);
 // Mọi công thức trong MỘT request (KHO-03 bản "tất cả"): { da_du, cong_thuc: [{ ma_san_pham, nguyen_lieu: [...] }] }.

@@ -5,7 +5,7 @@ import { caiBackendGia } from './du-lieu-gia.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
-const GOC = process.env.URL || 'http://localhost:4173';
+const GOC = process.env.URL || 'http://localhost:4173/quan-ly';
 
 const trinhDuyet = await chromium.launch();
 const nguCanh = await trinhDuyet.newContext({ viewport: { width: 1360, height: 900 } });

@@ -144,4 +144,6 @@ function taoQuanLy(cfg, tenHienThi) {
 const khuyenMaiHoaDon = taoQuanLy(repo.KHUYEN_MAI, 'Khuyến mãi hóa đơn');
 const voucher = taoQuanLy(repo.VOUCHER, 'Voucher');
 
-module.exports = { soTienGiam, lyDoVoucherKhongDung, tinhUuDai, phanBoGiam, tinhChoHoaDon, kiemTraVoucherTheoCode, khuyenMaiHoaDon, voucher };
+const luotDungCuaKhach = (v, maKhach, conn) => luotDung(v, maKhach, conn);
+
+module.exports = { luotDungCuaKhach, soTienGiam, lyDoVoucherKhongDung, tinhUuDai, phanBoGiam, tinhChoHoaDon, kiemTraVoucherTheoCode, khuyenMaiHoaDon, voucher };

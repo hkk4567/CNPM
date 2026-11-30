@@ -69,7 +69,7 @@ export default function KhuyenMaiPanel({ km, tatCaSanPham, onDaLuu, onDaXoa, onD
   const doiSp = ma => setChonSp(s => { const m = new Set(s); if (m.has(ma)) m.delete(ma); else m.add(ma); return m; });
 
   return (
-    <aside className="the panel" aria-label={them ? 'Thêm khuyến mãi' : 'Sửa khuyến mãi'}>
+    <aside className="the panel panel-on-dinh" aria-label={them ? 'Thêm khuyến mãi' : 'Sửa khuyến mãi'}>
       <div className="hang-dau">
         <h2>{them ? 'Thêm khuyến mãi' : `Sửa ${km.ten_khuyen_mai}`}</h2>
         <button type="button" className="icon-btn" style={{ width: 36, height: 36 }} aria-label="Đóng panel" onClick={onDong}>×</button>

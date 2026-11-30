@@ -3,6 +3,7 @@ const repo = require('./san-pham.repository');
 const khuyenMaiService = require('../khuyen-mai/khuyen-mai.service');
 const { loi } = require('../../utils/loi-nghiep-vu');
 const { withTransaction } = require('../../utils/transaction');
+const luuAnh = require('../../utils/luu-anh');
 
 const ERR_TRUNG = 1062;      // UNIQUE bị vi phạm
 const ERR_DANG_DUNG = 1451;  // khóa ngoại đang được tham chiếu
@@ -82,11 +83,32 @@ async function suaSanPham(ma, d) {
   return repo.timSanPham(ma);
 }
 
+// Ảnh sản phẩm: ghi file mới -> cập nhật cột -> xóa file cũ (lỗi giữa chừng không để mất ảnh đang dùng).
+async function datAnhSanPham(ma, buf) {
+  if (!(await repo.timSanPham(ma))) throw loiSanPhamKhongCo();
+  if (!Buffer.isBuffer(buf) || buf.length === 0) throw loi.duLieuSai('Chưa có file ảnh. Gửi ảnh JPG, PNG hoặc WEBP (tối đa 2MB).');
+  const duoi = luuAnh.nhanDangAnh(buf);
+  if (!duoi) throw loi.duLieuSai('File không phải ảnh JPG, PNG hoặc WEBP hợp lệ.');
+  const cu = await repo.tenFileAnh(ma);
+  const moi = await luuAnh.luuAnh(ma, buf, duoi);
+  try { await repo.datAnh(ma, moi); } catch (e) { await luuAnh.xoaAnh(moi); throw e; }
+  await luuAnh.xoaAnh(cu);
+  return repo.timSanPham(ma);
+}
+async function xoaAnhSanPham(ma) {
+  if (!(await repo.timSanPham(ma))) throw loiSanPhamKhongCo();
+  const cu = await repo.tenFileAnh(ma);
+  await repo.datAnh(ma, null);
+  await luuAnh.xoaAnh(cu);
+  return repo.timSanPham(ma);
+}
+
 // Xóa kèm công thức và liên kết khuyến mãi trong một transaction; sản phẩm đã bán thì chỉ được ngừng bán
 async function xoaSanPham(ma) {
   const daBan = () => loi.xungDot('SAN_PHAM_DA_BAN', 'Sản phẩm đã được bán trong hóa đơn nên không xóa được; hãy chuyển sang ngừng bán (trang_thai = ngung_ban)');
   try {
-    return await withTransaction(async conn => {
+    const anhCu = await repo.tenFileAnh(ma);
+    const kq = await withTransaction(async conn => {
       if (!(await repo.khoaSanPham(ma, conn))) throw loiSanPhamKhongCo();
       if ((await repo.demChiTietHoaDon(ma, conn)) > 0) throw daBan();
       await repo.xoaCongThuc(ma, conn);
@@ -94,6 +116,8 @@ async function xoaSanPham(ma) {
       await repo.xoaSanPham(ma, conn);
       return { da_xoa: true };
     });
+    await luuAnh.xoaAnh(anhCu);
+    return kq;
   } catch (e) {
     throw e.errno === ERR_DANG_DUNG ? daBan() : e; // có order chen vào giữa lúc đang xóa
   }
@@ -109,5 +133,5 @@ async function khoaSanPham(ma, conn) {
 module.exports = {
   khoaSanPham,
   dsDanhMuc, taoDanhMuc, suaDanhMuc, xoaDanhMuc,
-  layMenu, layDanhSach, layNhieuSanPham, layChiTiet, taoSanPham, suaSanPham, xoaSanPham,
+  datAnhSanPham, xoaAnhSanPham, layMenu, layDanhSach, layNhieuSanPham, layChiTiet, taoSanPham, suaSanPham, xoaSanPham,
 };

@@ -64,4 +64,11 @@ async function congDiem(ma, diem, conn) {
   return kh.diem_tich_luy;
 }
 
-module.exports = { khoaKhach, layKhachHang, layKhachTheoSdt, taoKhach, suaKhach, timKhach, lichSuMua, topKhach, congDiem };
+// Tài khoản đặt hàng online (module cong-khai gọi qua đây, không gọi thẳng repository)
+const timKemMatKhau = (sdt, conn) => repo.timKemMatKhau(sdt, conn);
+const timTheoMaKemMatKhau = (ma, conn, khoa) => repo.timTheoMaKemMatKhau(ma, conn, khoa);
+const datMatKhau = (ma, hash, conn) => repo.datMatKhau(ma, hash, conn);
+const taoTaiKhoan = (d, conn) => repo.taoTaiKhoan(d, conn);
+const datMatKhauNeuChua = (ma, hash, conn) => repo.datMatKhauNeuChua(ma, hash, conn);
+
+module.exports = { timTheoMaKemMatKhau, datMatKhau, timKemMatKhau, taoTaiKhoan, datMatKhauNeuChua, khoaKhach, layKhachHang, layKhachTheoSdt, taoKhach, suaKhach, timKhach, lichSuMua, topKhach, congDiem };

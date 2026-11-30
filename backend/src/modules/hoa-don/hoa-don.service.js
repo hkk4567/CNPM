@@ -52,8 +52,8 @@ async function boSungUuDai(hd, conn) {
   return { ...hd, uu_dai: { tien_sau_giam_san_pham: tienSauSp, ...t } };
 }
 
-async function taoOrder(nguoiDung, { ma_khach_hang = null, items }) {
-  // 1. Sản phẩm: tồn tại và còn bán (đọc giá lúc này để chụp lại vào dòng hóa đơn)
+// Sản phẩm của order: tồn tại và còn bán. Trả Map(ma_san_pham -> sản phẩm, có giá hiện tại) để chụp giá vào dòng hóa đơn.
+async function layVaKiemTraSanPham(items) {
   const dsMa = [...new Set(items.map(i => i.ma_san_pham))];
   const dsSanPham = await sanPhamService.layNhieuSanPham(dsMa);
   const theoMa = new Map(dsSanPham.map(s => [s.ma_san_pham, s]));
@@ -64,25 +64,72 @@ async function taoOrder(nguoiDung, { ma_khach_hang = null, items }) {
     throw loi.yeuCauSai('SAN_PHAM_NGUNG_BAN', `Sản phẩm đã ngừng bán: ${ngungBan.map(s => s.ten_san_pham).join(', ')}`,
       ngungBan.map(s => ({ ma_san_pham: s.ma_san_pham, ten_san_pham: s.ten_san_pham })));
   }
+  return theoMa;
+}
+
+// Voucher cho order của KHÁCH ĐẶT ONLINE: dùng đúng luật voucher của POS (hạn, đơn tối thiểu, tổng lượt, lượt theo khách), cộng thêm:
+// voucher "mỗi khách N lần" chỉ được giữ trên số order chưa thanh toán bằng số lượt khách còn lại. Lý do: lượt chỉ tính lúc THANH TOÁN,
+// không có luật này thì khách đặt 5 order cùng giữ voucher 1 lần, thấy giảm giá cả 5 nhưng chỉ order thanh toán đầu tiên được giảm.
+async function kiemTraVoucherOnline(maCode, tienSauSp, maKhach, conn) {
+  const v = await uuDaiService.kiemTraVoucherTheoCode(maCode, tienSauSp, maKhach, conn);
+  if (v.moi_khach_toi_da != null) {
+    const dung = await uuDaiService.luotDungCuaKhach(v, maKhach, conn);
+    const dangGiu = await repo.demDonMoGiuVoucher(maKhach, v.ma, conn);
+    if (dung.khach + dangGiu >= Number(v.moi_khach_toi_da)) {
+      throw loi.xungDot('VOUCHER_DANG_GIU_O_DON_KHAC', `Bạn đang có đơn chưa thanh toán đã dùng voucher ${v.ma_code}. Hãy thanh toán hoặc hủy đơn đó trước`);
+    }
+  }
+  return v;
+}
+
+// Xem trước tiền cho giỏ hàng của khách (KHÔNG tạo order, KHÔNG trừ kho): giá sau khuyến mãi sản phẩm, khuyến mãi hóa đơn, voucher.
+// Voucher sai/không đủ điều kiện -> ném lỗi có mã rõ ràng để giao diện báo cho khách. Cùng công thức với tạo order thật.
+async function xemTruocOrder({ ma_khach_hang, items, ma_code = null }) {
+  const theoMa = await layVaKiemTraSanPham(items);
+  const gia = await khuyenMaiService.tinhKhuyenMai([...theoMa.values()].map(s => ({ ma_san_pham: s.ma_san_pham, gia_ban: s.gia_ban })), {});
+  const dong = items.map(i => {
+    const tong = lamTronTien(i.so_luong * Number(theoMa.get(i.ma_san_pham).gia_ban));
+    return { tong, giam: lamTronTien(i.so_luong * gia.get(i.ma_san_pham).tong_giam_moi_ly) };
+  });
+  const tienHang = lamTronTien(dong.reduce((s, d) => s + d.tong, 0));
+  const giamSp = lamTronTien(dong.reduce((s, d) => s + d.giam, 0));
+  const tienSauSp = lamTronTien(tienHang - giamSp);
+  const v = ma_code ? await kiemTraVoucherOnline(ma_code, tienSauSp, ma_khach_hang) : null;
+  const uuDai = await uuDaiService.tinhChoHoaDon(tienSauSp, v ? v.ma : null, { batLoi: false, maKhach: ma_khach_hang });
+  return { tong_tien_hang: tienHang, tong_giam_san_pham: giamSp, tien_sau_giam_san_pham: tienSauSp, uu_dai: uuDai };
+}
+
+// ma_code (tùy chọn, chỉ kênh online dùng): voucher được kiểm tra và gắn vào order TRONG CÙNG transaction với việc tạo order + trừ kho,
+// nên voucher sai thì KHÔNG có order nào được tạo và kho không bị trừ. Lượt dùng vẫn chỉ tính khi thanh toán (luật chung của voucher).
+async function taoOrder(nguoiDung, { ma_khach_hang = null, items, nguon = 'quay', ma_code = null }) {
+  // 1. Sản phẩm: tồn tại và còn bán (đọc giá lúc này để chụp lại vào dòng hóa đơn)
+  const theoMa = await layVaKiemTraSanPham(items);
 
   // 2. Khách thành viên (nếu có)
   if (ma_khach_hang !== null) await khachHangService.layKhachHang(ma_khach_hang);
+  if (ma_code && ma_khach_hang === null) throw loi.yeuCauSai('VOUCHER_CAN_KHACH', 'Cần đăng nhập để dùng voucher');
 
   // 3. Ghi hóa đơn + TRỪ KHO trong một transaction (hỏng bước nào thì hủy hết). Khóa nối tiếp để so_thu_tu
   //    (reset mỗi ngày) không bị trùng khi nhiều order tạo cùng lúc. Khuyến mãi tự áp ở ghiDongCoKhuyenMai (7b).
   const ketQua = await withTransaction(async conn => {
     const so_thu_tu = await repo.soThuTuTiepTheo(conn);
-    const ma = await repo.taoHoaDon({ ma_khach_hang, ma_nhan_vien: nguoiDung.ma_nhan_vien, so_thu_tu }, conn);
+    const ma = await repo.taoHoaDon({ ma_khach_hang, ma_nhan_vien: nguoiDung.ma_nhan_vien, so_thu_tu, nguon }, conn);
     await ghiDongCoKhuyenMai(ma, items.map(i => ({
       ma_san_pham: i.ma_san_pham,
       so_luong: i.so_luong,
       don_gia: theoMa.get(i.ma_san_pham).gia_ban,
       ghi_chu: i.ghi_chu,
     })), conn);
+    if (ma_code) {
+      const tienSauSp = lamTronTien((await repo.layDongCuaHoaDon(ma, conn)).reduce((s, d) => s + d.so_luong * d.don_gia - d.giam_gia, 0));
+      const v = await kiemTraVoucherOnline(ma_code, tienSauSp, ma_khach_hang, conn);
+      await repo.datVoucher(ma, v.ma, conn);
+    }
     const { canh_bao_kho } = await khoService.truKho(sangDongNhuCau(items), conn);
-    return { hoaDon: await repo.layHoaDon(ma, conn), canh_bao_kho };
+    const hoaDon = await repo.layHoaDon(ma, conn);
+    return { hoaDon: ma_code ? await boSungUuDai(dinhDang(hoaDon), conn) : hoaDon, canh_bao_kho };
   }, { khoa: KHOA_SO_THU_TU });
-  return { ...dinhDang(ketQua.hoaDon), canh_bao_kho: ketQua.canh_bao_kho };
+  return { ...(ma_code ? ketQua.hoaDon : dinhDang(ketQua.hoaDon)), canh_bao_kho: ketQua.canh_bao_kho };
 }
 
 async function layDanhSach(nguoiDung, query, phanTrang) {
@@ -231,7 +278,7 @@ function xoaDong(ma, maChiTiet, { da_lam } = {}) {
 
 // POS-07: dang_pha_che -> da_phuc_vu; dang_pha_che/da_phuc_vu -> huy. Thanh toán dùng POS-08. Hóa đơn đã đóng không đổi được.
 // Hủy: ly chưa làm được trả lại kho; `da_lam` = [{ ma_chi_tiet, so_luong }] cho biết số ly mỗi dòng đã làm (dòng không nêu = chưa làm).
-function doiTrangThai(ma, trangThaiMoi, daLam) {
+function doiTrangThai(ma, trangThaiMoi, daLam, nguoiDung) {
   return trongOrder(ma, async (conn, hd) => {
     if (daLam !== undefined && trangThaiMoi !== 'huy') throw loi.duLieuSai('da_lam chỉ dùng khi hủy order');
     if (trangThaiMoi === 'da_thanh_toan') {
@@ -247,7 +294,8 @@ function doiTrangThai(ma, trangThaiMoi, daLam) {
         ma_san_pham: d.ma_san_pham, so_luong_bo: d.so_luong, so_luong_da_lam: daLamTheoDong.get(d.ma_chi_tiet) ?? 0,
       })), conn);
     }
-    await repo.doiTrangThai(ma, trangThaiMoi, conn);
+    if (trangThaiMoi === 'da_phuc_vu') await repo.danhDauPhucVu(ma, nguoiDung?.ma_nhan_vien ?? null, conn);   // ghi lại AI phục vụ, LÚC NÀO
+    else await repo.doiTrangThai(ma, trangThaiMoi, conn);
   });
 }
 
@@ -320,6 +368,27 @@ async function layHoaDonChiTiet(nguoiDung, ma) {
   return boSungUuDai(dinhDang(hoaDon));
 }
 
+// Danh sách order khách đặt online cho màn hình nhân viên: kèm món, khách, voucher/ưu đãi. Cần quyền đăng nhập (A/Q/N).
+async function layOrderOnline() {
+  const dsMa = await repo.dsMaOrderOnline();
+  const hd = await Promise.all(dsMa.map(async ma => boSungUuDai(dinhDang(await repo.layHoaDon(ma)))));
+  return hd.filter(Boolean);
+}
+
+// Nút "Phục vụ đơn này": CHỈ order online đang pha chế. Hai nhân viên bấm cùng lúc: người sau nhận 409 ORDER_DA_PHUC_VU kèm tên người đã phục vụ.
+function phucVuOrderOnline(nguoiDung, ma) {
+  return withTransaction(async conn => {
+    const hd = await khoaOrderDangMo(ma, conn);
+    if (hd.nguon !== 'online') throw loi.xungDot('KHONG_PHAI_ORDER_ONLINE', 'Đây không phải order khách đặt online');
+    if (hd.trang_thai === 'da_phuc_vu') {
+      const [r] = hd.ma_nhan_vien_phuc_vu ? await conn.query('SELECT ho_ten FROM NhanVien WHERE ma_nhan_vien = ?', [hd.ma_nhan_vien_phuc_vu]) : [[]];
+      throw loi.xungDot('ORDER_DA_PHUC_VU', `Order này đã được ${r[0]?.ho_ten || 'nhân viên khác'} phục vụ rồi`);
+    }
+    if ((await repo.danhDauPhucVu(ma, nguoiDung.ma_nhan_vien, conn)) !== 1) throw loi.xungDot('ORDER_DA_PHUC_VU', 'Order này đã được xử lý');
+    return boSungUuDai(dinhDang(await repo.layHoaDon(ma, conn)), conn);
+  });
+}
+
 // Gắn voucher cho order đang mở (nhân viên nhập mã). Hợp lệ theo tiền hàng sau giảm sản phẩm hiện tại; lúc thanh toán kiểm tra lại.
 function nhapVoucher(ma, { ma_code }) {
   return withTransaction(async conn => {
@@ -339,4 +408,4 @@ function boVoucher(ma) {
   });
 }
 
-module.exports = { nhapVoucher, boVoucher, taoOrder, layDanhSach, themDong, suaDong, xoaDong, doiTrangThai, huy, thanhToan, ganKhach, layHoaDonChiTiet };
+module.exports = { layOrderOnline, phucVuOrderOnline, nhapVoucher, boVoucher, xemTruocOrder, taoOrder, layDanhSach, themDong, suaDong, xoaDong, doiTrangThai, huy, thanhToan, ganKhach, layHoaDonChiTiet };

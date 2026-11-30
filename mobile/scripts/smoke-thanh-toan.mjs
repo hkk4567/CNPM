@@ -64,7 +64,7 @@ try {
   await trang.getByRole('button', { name: 'Order 1' }).waitFor();
   await nut('Đã thanh toán').click();
   kiem('danh sách lọc "Đã thanh toán" thấy Order #1 với 87.000đ', (await trang.getByRole('button', { name: 'Order 1' }).count()) === 1 && (await coChu('87.000đ')));
-  await nut('Tất cả').click();
+  await nut('Tất cả').last().click();
 
   // 3. Khách lẻ + chuyển khoản
   await taoOrder('Bạc xỉu');

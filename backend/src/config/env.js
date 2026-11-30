@@ -24,6 +24,8 @@ const env = {
     password: process.env.DB_PASSWORD ?? '',
     database: process.env.DB_NAME || 'cafe_management',
   },
+  // Thư mục lưu file người dùng tải lên (ảnh sản phẩm). Mặc định backend/uploads.
+  uploadDir: path.resolve(process.env.UPLOAD_DIR || path.join(__dirname, '..', '..', 'uploads')),
   jwt: {
     secret: batBuoc('JWT_SECRET'),
     expiresIn: process.env.JWT_EXPIRES_IN || '8h',

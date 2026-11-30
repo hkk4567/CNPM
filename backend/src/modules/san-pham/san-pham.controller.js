@@ -10,6 +10,8 @@ exports.suaDanhMuc = async (req, res) => ok(res, await service.suaDanhMuc(req.du
 exports.xoaDanhMuc = async (req, res) => ok(res, await service.xoaDanhMuc(req.du_lieu.params.ma));
 
 // ----- Sản phẩm -----
+exports.datAnh = async (req, res) => ok(res, await service.datAnhSanPham(req.du_lieu.params.ma, req.body));
+exports.xoaAnh = async (req, res) => ok(res, await service.xoaAnhSanPham(req.du_lieu.params.ma));
 exports.menu = async (req, res) => ok(res, await service.layMenu(req.du_lieu.query));
 
 exports.danhSach = async (req, res) => {

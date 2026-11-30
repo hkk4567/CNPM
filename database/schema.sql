@@ -27,6 +27,7 @@ CREATE TABLE SanPham (
   ten_san_pham  VARCHAR(150) NOT NULL,
   gia_ban       DECIMAL(12,2) NOT NULL,
   trang_thai    ENUM('con_ban','ngung_ban') NOT NULL DEFAULT 'con_ban',
+  hinh_anh      VARCHAR(100) NULL,                           -- chỉ TÊN FILE ảnh (backend/uploads/san-pham/); NULL = chưa có ảnh
   CONSTRAINT ck_sanpham_gia CHECK (gia_ban >= 0),
   KEY idx_sanpham_danhmuc (ma_danh_muc),
   CONSTRAINT fk_sanpham_danhmuc FOREIGN KEY (ma_danh_muc) REFERENCES DanhMuc(ma_danh_muc)
@@ -38,6 +39,7 @@ CREATE TABLE KhachHang (
   ten_khach_hang VARCHAR(100) NOT NULL,
   so_dien_thoai  VARCHAR(15)  NOT NULL,
   diem_tich_luy  INT NOT NULL DEFAULT 0,
+  mat_khau_hash  VARCHAR(100) NULL,                          -- bcrypt; NULL = khách tạo tại quầy, chưa có tài khoản đặt hàng online
   CONSTRAINT ck_khachhang_diem CHECK (diem_tich_luy >= 0),
   UNIQUE KEY uq_khachhang_sdt (so_dien_thoai)
 ) ENGINE=InnoDB;
@@ -134,14 +136,19 @@ CREATE TABLE HoaDon (
   phuong_thuc_thanh_toan  ENUM('tien_mat','chuyen_khoan','vi') NULL,
   tong_tien               DECIMAL(12,2) NOT NULL DEFAULT 0,
   ma_voucher              INT NULL,                          -- voucher nhân viên đã nhập cho order đang mở (kiểm tra lại lúc thanh toán)
+  nguon                   ENUM('quay','online') NOT NULL DEFAULT 'quay', -- online = khách tự đặt trên web (phải đăng nhập)
+  ma_nhan_vien_phuc_vu    INT NULL,                          -- nhân viên bấm "Phục vụ đơn này" (đơn online)
+  thoi_gian_phuc_vu       DATETIME NULL,
   CONSTRAINT ck_hoadon_tong CHECK (tong_tien >= 0),
   KEY idx_hoadon_khachhang (ma_khach_hang),
   KEY idx_hoadon_nhanvien  (ma_nhan_vien),
   KEY idx_hoadon_thoigian  (thoi_gian_tao),                  -- báo cáo theo ngày, danh sách order hôm nay
   KEY idx_hoadon_trangthai (trang_thai),
+  KEY idx_hoadon_nguon     (nguon, trang_thai),             -- danh sách order online đang chờ
   CONSTRAINT fk_hoadon_khachhang FOREIGN KEY (ma_khach_hang) REFERENCES KhachHang(ma_khach_hang),
   CONSTRAINT fk_hoadon_nhanvien  FOREIGN KEY (ma_nhan_vien)  REFERENCES NhanVien(ma_nhan_vien),
-  CONSTRAINT fk_hoadon_voucher   FOREIGN KEY (ma_voucher)    REFERENCES Voucher(ma_voucher)
+  CONSTRAINT fk_hoadon_voucher   FOREIGN KEY (ma_voucher)    REFERENCES Voucher(ma_voucher),
+  CONSTRAINT fk_hoadon_nv_phucvu FOREIGN KEY (ma_nhan_vien_phuc_vu) REFERENCES NhanVien(ma_nhan_vien)
 ) ENGINE=InnoDB;
 
 -- ---------- KHUYẾN MÃI ----------

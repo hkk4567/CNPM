@@ -32,7 +32,9 @@ async function demSanPhamTrongDanhMuc(ma, conn = pool) {
 }
 
 // ---------- Sản phẩm ----------
-const COT = 'sp.ma_san_pham, sp.ma_danh_muc, dm.ten_danh_muc, sp.ten_san_pham, sp.gia_ban, sp.trang_thai';
+// hinh_anh trả về là ĐƯỜNG DẪN dùng được ngay (/uploads/san-pham/<file>) hoặc NULL
+const COT = `sp.ma_san_pham, sp.ma_danh_muc, dm.ten_danh_muc, sp.ten_san_pham, sp.gia_ban, sp.trang_thai,
+  CASE WHEN sp.hinh_anh IS NULL THEN NULL ELSE CONCAT('/uploads/san-pham/', sp.hinh_anh) END AS hinh_anh`;
 const TU = 'FROM SanPham sp JOIN DanhMuc dm ON dm.ma_danh_muc = sp.ma_danh_muc';
 
 function bo_loc(f) {
@@ -96,6 +98,11 @@ async function suaSanPham(ma, d, conn = pool) {
   const cot = COT_SUA.filter(c => d[c] !== undefined);
   await conn.query(`UPDATE SanPham SET ${cot.map(c => `${c} = ?`).join(', ')} WHERE ma_san_pham = ?`, [...cot.map(c => d[c]), ma]);
 }
+async function tenFileAnh(ma, conn = pool) {
+  const [rows] = await conn.query('SELECT hinh_anh FROM SanPham WHERE ma_san_pham = ?', [ma]);
+  return rows[0] ? rows[0].hinh_anh : null;
+}
+async function datAnh(ma, ten, conn = pool) { await conn.query('UPDATE SanPham SET hinh_anh = ? WHERE ma_san_pham = ?', [ten, ma]); }
 async function demChiTietHoaDon(ma, conn = pool) {
   const [rows] = await conn.query('SELECT COUNT(*) AS n FROM ChiTietHoaDon WHERE ma_san_pham = ?', [ma]);
   return rows[0].n;
@@ -107,5 +114,5 @@ async function xoaSanPham(ma, conn) { await conn.query('DELETE FROM SanPham WHER
 module.exports = {
   dsDanhMuc, timDanhMuc, taoDanhMuc, suaDanhMuc, xoaDanhMuc, demSanPhamTrongDanhMuc,
   menu, danhSach, timSanPham, timNhieuSanPham, khoaSanPham, taoSanPham, suaSanPham, demChiTietHoaDon,
-  xoaCongThuc, xoaLienKetKhuyenMai, xoaSanPham, khoaSanPhamCoTen,
+  xoaCongThuc, xoaLienKetKhuyenMai, xoaSanPham, khoaSanPhamCoTen, tenFileAnh, datAnh,
 };

@@ -82,4 +82,4 @@ const danhSachQuery = z.object({
 // POST /api/hoa-don/:ma/voucher
 const nhapVoucher = z.object({ ma_code: maCode }).strict({ error: 'Chỉ nhận ma_code' });
 
-module.exports = { ma, taoKhuyenMaiHoaDon, suaKhuyenMaiHoaDon, taoVoucher, suaVoucher, danhSachQuery, nhapVoucher, loiCheo };
+module.exports = { maCode, ma, taoKhuyenMaiHoaDon, suaKhuyenMaiHoaDon, taoVoucher, suaVoucher, danhSachQuery, nhapVoucher, loiCheo };

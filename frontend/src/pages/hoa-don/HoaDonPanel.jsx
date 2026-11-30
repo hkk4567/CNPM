@@ -10,7 +10,7 @@ export default function HoaDonPanel({ ma, onDong }) {
   const daTT = h?.trang_thai === 'da_thanh_toan';
 
   return (
-    <aside className="the panel panel-hoa-don" aria-label="Chi tiết hóa đơn">
+    <aside className="the panel panel-hoa-don panel-on-dinh" aria-label="Chi tiết hóa đơn">
       <div className="hang-dau">
         <div>
           <h2>{h ? `Hóa đơn #${h.so_thu_tu}` : 'Hóa đơn'}</h2>

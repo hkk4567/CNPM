@@ -122,7 +122,7 @@ export default function HoaDon() {
           <Pagination trang={trang} moiTrang={MOI_TRANG} tong={tong} onDoi={doiTrang} />
         </div>
         {xem === null
-          ? <aside className="the panel panel-rong">{ds.loading ? 'Đang tải…' : 'Chưa có hóa đơn nào để xem chi tiết.'}</aside>
+          ? <aside className="the panel panel-rong panel-on-dinh">{ds.loading ? 'Đang tải…' : 'Chưa có hóa đơn nào để xem chi tiết.'}</aside>
           : <HoaDonPanel key={xem.ma_hoa_don} ma={xem.ma_hoa_don} />}
       </div>
     </>

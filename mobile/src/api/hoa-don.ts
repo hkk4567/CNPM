@@ -27,6 +27,10 @@ export type Order = {
   canh_bao_kho?: CanhBaoKho[];
   ma_voucher?: number | null;
   uu_dai?: UuDai | null;
+  // order khách đặt qua web: 'online'; ai phục vụ và lúc nào (null nếu chưa phục vụ)
+  nguon?: 'quay' | 'online';
+  so_dien_thoai_khach?: string | null;
+  ma_nhan_vien_phuc_vu?: number | null; ten_nhan_vien_phuc_vu?: string | null; thoi_gian_phuc_vu?: string | null;
 };
 export type DaLam = { ma_chi_tiet: number; so_luong: number }[];
 
@@ -40,6 +44,10 @@ export type DongGoi = { ma_san_pham: number; so_luong: number; ghi_chu?: string 
 export const taoOrder = (items: DongGoi[], ma_khach_hang?: number | null) => http.post<Order>('/hoa-don', { items, ma_khach_hang: ma_khach_hang ?? null });
 export const danhSachOrder = (trang_thai?: TrangThai) =>
   http.danhSach<{ data: OrderTom[]; tong_so_ban_ghi: number }>('/hoa-don', { trang_thai, moi_trang: 200 });
+// Màn "Order online": mọi order khách đặt web đang chờ (không giới hạn ngày) + đã phục vụ hôm nay; cũ nhất trước.
+export const orderOnline = () => http.get<Order[]>('/hoa-don/online');
+// Nút "Phục vụ đơn này". Người bấm sau (đã có người phục vụ) nhận lỗi 409 ORDER_DA_PHUC_VU kèm tên người đó.
+export const phucVuOrder = (ma: number) => http.post<Order>(`/hoa-don/${ma}/phuc-vu`, {});
 export const chiTietOrder = (ma: number) => http.get<Order>(`/hoa-don/${ma}`);
 export const themDong = (ma: number, d: DongGoi) => http.post<Order>(`/hoa-don/${ma}/dong`, d);
 export const suaDong = (ma: number, maChiTiet: number, b: { so_luong?: number; ghi_chu?: string | null; da_lam?: number }) =>

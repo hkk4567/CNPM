@@ -9,7 +9,7 @@ export default function SanPhamXem({ sp, thongTinMenu, dangTaiMenu }) {
   const m = thongTinMenu; // phần tử của GET /san-pham/menu; không có nếu sản phẩm ngừng bán
   const congThuc = ct.data?.theoSp?.[sp.ma_san_pham];
   return (
-    <aside className="the panel panel-xem" aria-label="Chi tiết sản phẩm (xem nhanh)">
+    <aside className="the panel panel-xem panel-on-dinh" aria-label="Chi tiết sản phẩm (xem nhanh)">
       <div className="hang-dau">
         <div>
           <h2>{sp.ten_san_pham}</h2>

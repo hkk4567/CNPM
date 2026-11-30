@@ -122,14 +122,14 @@ try {
 
   // 9. Danh sách order
   await nut('Quay lại').click(); // thanh tab nằm dưới màn chi tiết
-  await trang.getByRole('tab', { name: /Order/ }).click();
+  await trang.getByRole('tab', { name: /Order(?! online)/ }).click();
   await trang.getByRole('button', { name: 'Order 1' }).waitFor();
   kiem('danh sách có Order #1, Đã phục vụ, tên khách', (await coChu('#1')) && (await coChu('Nguyễn Thị Hoa')));
   await chup('07-danh-sach-order');
   await nut('Đã hủy').click();
   await trang.getByText('Chưa có order nào').waitFor();
   kiem('lọc "Đã hủy" -> chưa có', true);
-  await nut('Tất cả').click();
+  await nut('Tất cả').last().click();
 
   // 10. Hủy order đã phục vụ (xác nhận, không hỏi đã pha)
   await trang.getByRole('button', { name: 'Order 1' }).click();

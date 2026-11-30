@@ -1,9 +1,10 @@
 // Panel bên phải: thêm hoặc sửa một sản phẩm (SP-02, SP-03), cho ngừng bán, xóa (SP-04) và công thức.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useToast } from '../../components/Toast.jsx';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import CongThucEditor from './CongThucEditor.jsx';
-import { taoSanPham, suaSanPham, xoaSanPham } from '../../api/san-pham.api.js';
+import { taoSanPham, suaSanPham, xoaSanPham, datAnhSanPham, xoaAnhSanPham } from '../../api/san-pham.api.js';
+import { urlAnh } from '../../api/http.js';
 import { loiTheoTruong, thongBaoLoi } from '../../utils/loi.js';
 
 const tuSanPham = sp => (sp
@@ -28,12 +29,41 @@ export default function SanPhamPanel({ sanPham, danhMuc, nguyenLieu, onDaLuu, on
   const [loiChung, setLoiChung] = useState('');
   const [ban, setBan] = useState(false);
   const [hoiXoa, setHoiXoa] = useState(false);
+  const [anhCho, setAnhCho] = useState(null);       // chế độ THÊM: file đã chọn, tải lên sau khi sản phẩm được tạo
+  const [anhXem, setAnhXem] = useState(null);       // địa chỉ xem trước của anhCho
+  const oFile = useRef(null);
+  useEffect(() => () => { if (anhXem) URL.revokeObjectURL(anhXem); }, [anhXem]);
 
   // Dữ liệu đã lưu đổi (sau khi lưu / tải lại) thì nạp lại form
   useEffect(() => { setF(tuSanPham(sanPham)); setLoi({}); setLoiChung(''); },
     [sanPham?.ma_san_pham, sanPham?.ten_san_pham, sanPham?.ma_danh_muc, sanPham?.gia_ban, sanPham?.trang_thai]);
 
   const dat = k => e => setF(x => ({ ...x, [k]: e.target.value }));
+
+  // Kiểm tra sơ bộ ở trình duyệt cho nhanh; backend vẫn kiểm lại bằng byte đầu file.
+  function kiemTraFile(file) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return 'Chỉ nhận ảnh JPG, PNG hoặc WEBP';
+    if (file.size > 2 * 1024 * 1024) return 'Ảnh tối đa 2MB';
+    return '';
+  }
+  async function chonAnh(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';                              // cho phép chọn lại đúng file đó lần sau
+    if (!file) return;
+    const l = kiemTraFile(file);
+    if (l) { setLoiChung(l); return; }
+    setLoiChung('');
+    if (them) { setAnhCho(file); setAnhXem(URL.createObjectURL(file)); return; }
+    setBan(true);
+    try { const kq = await datAnhSanPham(sanPham.ma_san_pham, file); thongBao('Đã cập nhật ảnh'); onDaLuu(kq); }
+    catch (er) { setLoiChung(thongBaoLoi(er)); } finally { setBan(false); }
+  }
+  async function boAnh() {
+    if (them) { setAnhCho(null); setAnhXem(null); return; }
+    setBan(true);
+    try { const kq = await xoaAnhSanPham(sanPham.ma_san_pham); thongBao('Đã xóa ảnh'); onDaLuu(kq); }
+    catch (er) { setLoiChung(thongBaoLoi(er)); } finally { setBan(false); }
+  }
 
   async function luu(du) {
     const l = kiemTra(du);
@@ -44,7 +74,12 @@ export default function SanPhamPanel({ sanPham, danhMuc, nguyenLieu, onDaLuu, on
     try {
       const kq = them ? await taoSanPham(body) : await suaSanPham(sanPham.ma_san_pham, body);
       thongBao(them ? 'Đã thêm sản phẩm' : 'Đã lưu thay đổi');
-      onDaLuu(kq);
+      let ketQua = kq;
+      if (them && anhCho) {
+        try { ketQua = await datAnhSanPham(kq.ma_san_pham, anhCho); }
+        catch (er) { thongBao(`Đã thêm sản phẩm nhưng chưa tải được ảnh: ${thongBaoLoi(er)}`); }
+      }
+      onDaLuu(ketQua);
     } catch (e) {
       setLoi(loiTheoTruong(e)); setLoiChung(thongBaoLoi(e));
     } finally { setBan(false); }
@@ -73,7 +108,7 @@ export default function SanPhamPanel({ sanPham, danhMuc, nguyenLieu, onDaLuu, on
   const thuocTinh = k => ({ id: `sp-${k}`, 'aria-invalid': !!loi[k], 'aria-describedby': loi[k] ? `sp-${k}-loi` : undefined });
 
   return (
-    <aside className="the panel" aria-label={them ? 'Thêm sản phẩm' : 'Sửa sản phẩm'}>
+    <aside className="the panel panel-on-dinh" aria-label={them ? 'Thêm sản phẩm' : 'Sửa sản phẩm'}>
       <div className="hang-dau">
         <h2>{them ? 'Thêm sản phẩm' : `Sửa ${sanPham.ten_san_pham}`}</h2>
         <button type="button" className="icon-btn" style={{ width: 36, height: 36 }} aria-label="Đóng panel" onClick={onDong}>×</button>
@@ -88,6 +123,20 @@ export default function SanPhamPanel({ sanPham, danhMuc, nguyenLieu, onDaLuu, on
           </select>
         ))}
         {truong('gia_ban', 'Giá bán (đồng)', <input {...thuocTinh('gia_ban')} className="o-nhap" type="number" min="0" step="500" inputMode="numeric" value={f.gia} onChange={dat('gia')} />)}
+        <div className="truong">
+          <span className="nhan">Ảnh sản phẩm</span>
+          <div className="sp-anh">
+            {(them ? anhXem : urlAnh(sanPham.hinh_anh))
+              ? <img src={them ? anhXem : urlAnh(sanPham.hinh_anh)} alt={`Ảnh ${f.ten || 'sản phẩm'}`} />
+              : <span className="sp-anh-trong">Chưa có ảnh</span>}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input ref={oFile} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={chonAnh} />
+            <button type="button" className="btn" disabled={ban} onClick={() => oFile.current?.click()}>{(them ? anhCho : sanPham.hinh_anh) ? 'Đổi ảnh' : 'Chọn ảnh'}</button>
+            {(them ? anhCho : sanPham.hinh_anh) && <button type="button" className="btn btn-danger" disabled={ban} onClick={boAnh}>Xóa ảnh</button>}
+          </div>
+          <p className="goi-y">JPG, PNG hoặc WEBP, tối đa 2MB. {them ? 'Ảnh được tải lên khi bấm “Thêm sản phẩm”.' : 'Ảnh được lưu ngay khi chọn.'}</p>
+        </div>
         <fieldset style={{ border: 0, padding: 0, margin: 0 }} className="truong">
           <legend className="nhan" style={{ padding: 0, marginBottom: 8 }}>Trạng thái</legend>
           <div className="nhom-radio">

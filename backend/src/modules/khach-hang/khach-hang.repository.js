@@ -41,6 +41,29 @@ async function tim(tuKhoa, gioiHan, conn = pool) {
   return rows;
 }
 
+// ---- Tài khoản đặt hàng online (cong-khai). mat_khau_hash CHỈ đọc ở các hàm dưới đây, các truy vấn khác dùng COT nên không lộ.
+async function timKemMatKhau(sdt, conn = pool) {
+  const [rows] = await conn.query(`SELECT ${COT}, mat_khau_hash FROM KhachHang WHERE so_dien_thoai = ?`, [sdt]);
+  return rows[0] || null;
+}
+// Đọc khách kèm băm mật khẩu theo mã (xác thực token). khoa = true: FOR UPDATE (đổi mật khẩu).
+async function timTheoMaKemMatKhau(ma, conn = pool, khoa = false) {
+  const [rows] = await conn.query(`SELECT ${COT}, mat_khau_hash FROM KhachHang WHERE ma_khach_hang = ?${khoa ? ' FOR UPDATE' : ''}`, [ma]);
+  return rows[0] || null;
+}
+async function datMatKhau(ma, mat_khau_hash, conn = pool) {
+  await conn.query('UPDATE KhachHang SET mat_khau_hash = ? WHERE ma_khach_hang = ?', [mat_khau_hash, ma]);
+}
+async function taoTaiKhoan({ ten_khach_hang, so_dien_thoai, mat_khau_hash }, conn = pool) {
+  const [r] = await conn.query('INSERT INTO KhachHang (ten_khach_hang, so_dien_thoai, mat_khau_hash) VALUES (?, ?, ?)', [ten_khach_hang, so_dien_thoai, mat_khau_hash]);
+  return r.insertId;
+}
+// Đặt mật khẩu cho khách tạo tại quầy (chưa có mật khẩu). Có điều kiện IS NULL nên hai yêu cầu cùng lúc chỉ một yêu cầu thắng. Trả số dòng đổi.
+async function datMatKhauNeuChua(ma, mat_khau_hash, conn = pool) {
+  const [r] = await conn.query('UPDATE KhachHang SET mat_khau_hash = ? WHERE ma_khach_hang = ? AND mat_khau_hash IS NULL', [mat_khau_hash, ma]);
+  return r.affectedRows;
+}
+
 async function congDiem(ma, diem, conn = pool) {
   await conn.query('UPDATE KhachHang SET diem_tich_luy = diem_tich_luy + ? WHERE ma_khach_hang = ?', [diem, ma]);
 }
@@ -73,4 +96,4 @@ async function topKhach(loc, top, conn = pool) {
   return rows.map(r => ({ ...r, so_don: Number(r.so_don), tong_chi_tieu: Number(r.tong_chi_tieu) }));
 }
 
-module.exports = { topKhach, khoa, timTheoMa, timTheoSdt, tao, sua, tim, congDiem, lichSuMua };
+module.exports = { topKhach, khoa, timTheoMa, timTheoSdt, tao, sua, tim, congDiem, lichSuMua, timKemMatKhau, timTheoMaKemMatKhau, datMatKhau, taoTaiKhoan, datMatKhauNeuChua };

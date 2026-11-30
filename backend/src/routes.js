@@ -26,5 +26,6 @@ router.use('/kho', require('./modules/kho/kho.routes'));
 router.use('/nhan-su', require('./modules/nhan-su/nhan-su.routes'));
 router.use('/bao-cao', require('./modules/bao-cao/bao-cao.routes'));
 router.use('/he-thong', require('./modules/he-thong/he-thong.routes'));
+router.use('/cong-khai', require('./modules/cong-khai/cong-khai.routes')); // trang khách tự đặt hàng (không đăng nhập)
 
 module.exports = router;

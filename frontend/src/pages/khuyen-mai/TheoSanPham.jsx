@@ -84,7 +84,7 @@ export default function TheoSanPham() {
           {xemRe && <KhuyenMaiXem key={xemRe.ma_khuyen_mai} km={xemRe} trangThai={TRANG_THAI} />}
           <div hidden={Boolean(xemRe)}>
             {chon === null ? (
-              <aside className="the panel panel-rong">Chọn một khuyến mãi trong bảng để sửa, gán sản phẩm hoặc xem hiệu quả, hoặc bấm “Thêm khuyến mãi”.</aside>
+              <aside className="the panel panel-rong panel-on-dinh">Chọn một khuyến mãi trong bảng để sửa, gán sản phẩm hoặc xem hiệu quả, hoặc bấm “Thêm khuyến mãi”.</aside>
             ) : (chon === 'them' || kmDangChon) && (
               <KhuyenMaiPanel key={chon} km={chon === 'them' ? null : kmDangChon} tatCaSanPham={tatCaSp}
                               onDong={() => setChon(null)} onDoi={lamMoi}

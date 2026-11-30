@@ -33,15 +33,19 @@ function dungUrl(duongDan, query) {
   return `${BASE}${duongDan}${s ? `?${s}` : ''}`;
 }
 
-async function goi(phuongThuc, duongDan, { query, body } = {}) {
+// Đường dẫn ảnh do backend trả (/uploads/...) -> địa chỉ dùng được. Khi VITE_API_URL trỏ máy chủ khác thì ghép theo máy chủ đó.
+export const urlAnh = p => (!p ? null : (/^https?:/.test(BASE) ? BASE.replace(/\/[^/]*$/, '') : '') + p);
+
+async function goi(phuongThuc, duongDan, { query, body, file } = {}) {
   const headers = {};
   const token = luuToken.lay();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (file) headers['Content-Type'] = file.type;   // tải file: gửi nguyên file làm body
 
   let res;
   try {
-    res = await fetch(dungUrl(duongDan, query), { method: phuongThuc, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    res = await fetch(dungUrl(duongDan, query), { method: phuongThuc, headers, body: file || (body === undefined ? undefined : JSON.stringify(body)) });
   } catch {
     throw new ApiError(0, 'MAT_KET_NOI', 'Không kết nối được máy chủ. Hãy kiểm tra backend và MySQL (XAMPP) đã bật chưa.');
   }
@@ -69,5 +73,6 @@ export const http = {
   post: async (p, body) => (await goi('POST', p, { body })).data,
   put: async (p, body) => (await goi('PUT', p, { body })).data,
   patch: async (p, body) => (await goi('PATCH', p, { body })).data,
+  taiLen: async (p, file) => (await goi('PUT', p, { file })).data,
   xoa: async p => (await goi('DELETE', p)).data,
 };

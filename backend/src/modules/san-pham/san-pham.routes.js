@@ -7,6 +7,8 @@ const { choPhep, QUYEN } = require('../../middlewares/phan-quyen');
 const controller = require('./san-pham.controller');
 const schema = require('./san-pham.schema');
 
+const { TOI_DA } = require('../../utils/luu-anh');
+
 const quanTri = choPhep(QUYEN.ADMIN, QUYEN.QUAN_LY);
 
 const danhMuc = express.Router();
@@ -23,6 +25,10 @@ sanPham.get('/', quanTri, validate({ query: schema.danhSachQuery }), controller.
 sanPham.get('/:ma', quanTri, validate({ params: schema.ma }), controller.chiTiet);                                     // SP-05
 sanPham.post('/', quanTri, validate({ body: schema.taoSanPham }), controller.tao);                                     // SP-02
 sanPham.patch('/:ma', quanTri, validate({ params: schema.ma, body: schema.suaSanPham }), controller.sua);              // SP-03
+// Ảnh: gửi NGUYÊN file làm body (Content-Type image/jpeg|png|webp, tối đa 2MB); kiểu thật được kiểm bằng byte đầu file.
+const nhanAnh = express.raw({ type: ['image/jpeg', 'image/png', 'image/webp'], limit: TOI_DA });
+sanPham.put('/:ma/anh', quanTri, validate({ params: schema.ma }), nhanAnh, controller.datAnh);                       // SP-06
+sanPham.delete('/:ma/anh', quanTri, validate({ params: schema.ma }), controller.xoaAnh);                              // SP-06
 sanPham.delete('/:ma', quanTri, validate({ params: schema.ma }), controller.xoa);                                      // SP-04
 
 module.exports = { danhMuc, sanPham };

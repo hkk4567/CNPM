@@ -12,7 +12,7 @@ import { caiBackendGia } from './du-lieu-gia.mjs';
 const require = createRequire(import.meta.url); // ESM không đọc NODE_PATH, require thì có
 const { chromium } = require('playwright');
 
-const GOC = process.env.URL || 'http://localhost:4173';
+const GOC = process.env.URL || 'http://localhost:4173/quan-ly';
 const THE = process.argv[2] || 'thu';
 const RA = new URL('./ket-qua/', import.meta.url).pathname;
 fs.mkdirSync(RA, { recursive: true });

@@ -21,12 +21,16 @@ npm start                # http://localhost:3000   (npm run dev: tự khởi đ�
 ```
 Nếu `db:init` báo `Access denied` với root: tạo user riêng rồi điền vào `.env`, hoặc chạy `DB_USER=<user> DB_PASSWORD=<mật khẩu> npm run db:init`.
 
-## 2. Web quản lý (admin / quản lý)
+## 2. Web (khách + quản lý, cùng một ứng dụng Vite)
 ```bash
 cd frontend
 npm install
-npm run dev              # http://localhost:5173
+npm run dev
 ```
+- `http://localhost:5173/` → **trang khách** (mặc định): ai vào cũng xem được menu; đăng nhập/đăng ký khách mới thêm giỏ, đặt hàng, dùng voucher.
+- `http://localhost:5173/quan-ly` → **web quản lý** (nhân viên/quản lý đăng nhập; mọi trang nằm dưới `/quan-ly/...`).
+- Script kiểm tra giao diện (`frontend/scripts/*.mjs`) mặc định trỏ `http://localhost:4173/quan-ly` (`npm run build && npx vite preview`).
+- Khi triển khai tĩnh, máy chủ web cần trả `index.html` cho mọi đường dẫn (SPA fallback), gồm cả `/quan-ly/*`.
 Mặc định Vite chuyển `/api` sang `http://localhost:3000`; chỉ cần `frontend/.env` (xem `.env.example`) khi backend ở địa chỉ khác.
 
 ## 3. Mobile (nhân viên)
@@ -41,6 +45,20 @@ npx expo start           # quét QR bằng Expo Go; bấm a (Android) / i (iOS) 
 - **Android emulator:** mặc định `http://10.0.2.2:3000/api`. **iOS simulator / web:** `http://localhost:3000/api`.
 
 Chạy bản web của app: `npx expo start --web` (cổng 8081). Chi tiết và kiểm thử: `mobile/README.md`.
+
+## Nâng cấp CSDL ĐÃ CÓ DỮ LIỆU (không chạy `db:init` vì sẽ xóa dữ liệu)
+Chạy lần lượt, mỗi file **một lần** (chạy lại sẽ báo trùng cột):
+```bash
+mysql -u root -p cafe_management < database/migration-dat-hang-online.sql   # tài khoản khách, order online, nhân viên phục vụ
+mysql -u root -p cafe_management < database/migration-anh-san-pham.sql       # cột ảnh sản phẩm
+```
+Ảnh sản phẩm nằm ở `backend/uploads/san-pham/` (giữ lại khi cập nhật/triển khai; đổi chỗ bằng biến `UPLOAD_DIR`).
+
+## Luồng đặt hàng online (thử nhanh)
+1. Web khách `http://localhost:5173/` → Sign up/Login → thêm món → giỏ → nhập voucher (mẫu `CHAOBAN`) → Áp dụng → Gửi đơn (nhận số thứ tự).
+2. App mobile nhân viên → tab **Order online** → chạm đơn → **Phục vụ đơn này** → khách trả tiền tại quầy, nhân viên thanh toán ở chi tiết order.
+3. Quản lý ảnh món: `http://localhost:5173/quan-ly/san-pham` → chọn món → Chọn ảnh.
+4. Kiểm tra bằng dòng lệnh: `bash scripts/kiem-tra-cong-khai.sh` (cần backend + DB đã `db:init`).
 
 ## Tài khoản mẫu (sau `db:init`)
 | Vai trò | Tên đăng nhập | Mật khẩu |

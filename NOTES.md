@@ -667,3 +667,143 @@ Yêu cầu: (a) Hóa đơn mặc định xem NĂM HIỆN HÀNH, có nút chọn 
 - Lưu ý: `gia_tri_giam` là % hoặc đồng tùy `loai_giam` nên nên lọc kèm loại (form hiện gợi ý đơn vị theo loại đã chọn).
 - Web: `BoLocUuDai.jsx` (dùng chung 2 tab): từ khóa, trạng thái, loại giảm, giới hạn lượt (voucher), 3 ô toán tử + số, khoảng ngày hiệu lực; chỉ áp dụng khi bấm Tìm; chặn ngày ngược/số âm; nút Xóa bộ lọc; "Đang áp dụng N điều kiện". Lỗi đã gặp: id ô lọc trùng id ô trong form voucher (`ud-luot`) làm nhãn trỏ nhầm ô -> đổi tiền tố `loc-`.
 - Test: backend 285/285 (2 test mới), frontend unit 52/52, smoke 151.
+
+## Bước 5 — Đưa web khách hàng (đặt hàng online) vào bản này; kế hoạch voucher + nút phục vụ
+**Yêu cầu (người dùng chốt):** đích = CNPM-main (bản này). Web khách hàng lấy từ bản CNPM cũ (có module `cong-khai`). Khi khách đặt đơn được dùng voucher; nhân viên nhận đơn bằng nút "Phục vụ đơn này".
+**Phát hiện:** bản này ĐÃ có voucher (Bước 4/4b: `/api/voucher`, `POST/DELETE /api/hoa-don/:ma/voucher`, giới hạn lượt, KM hóa đơn) nhưng CHƯA có web khách. Bản CNPM cũ có web khách nhưng chưa có voucher => ghép hai bản, KHÔNG viết lại voucher.
+**Kế hoạch:** 5a [XONG] copy web khách | 5b khách nhập voucher khi đặt (tái dùng `uuDaiService.kiemTraVoucherTheoCode`, xem trước tiền giảm, ghi vào hóa đơn) | 5c nút "Phục vụ đơn này" cho đơn online | 5d kiểm tra toàn bộ + đóng gói.
+
+### 5a — Copy web khách hàng (đã làm, đã test)
+- Backend: `modules/cong-khai/` (routes, controller, service, schema) + `tests/cong-khai.test.js`; gắn `router.use('/cong-khai', ...)` trong `routes.js`. API công khai (không đăng nhập): `GET /api/cong-khai/menu`, `POST /api/cong-khai/dat-hang` (giới hạn 8 đơn/10 phút/IP).
+- Đặt đơn gọi lại `hoaDonService.taoOrder` (nên vẫn trừ kho, tự áp khuyến mãi sản phẩm, cấp số thứ tự). Order ở trạng thái `dang_pha_che`, nhân viên đại diện "Khách tự đặt (online)" (SĐT 0900000000, tự tạo ở lần đặt đầu). Khách có SĐT trùng thành viên thì gắn `ma_khach_hang` (được cộng điểm khi thanh toán).
+- Frontend: `pages/cong-khai/DatHang.jsx` + `dat-hang.css`, `api/cong-khai.api.js`, ảnh `frontend/public/brewvie/` (7 file), route công khai `/dat-hang` trong `AppRoutes.jsx` (ngoài RequireRole).
+- Đã đổi CRLF -> LF cho file copy để thống nhất với bản này.
+- Script kiểm tra: `scripts/kiem-tra-cong-khai.sh`.
+- Kiểm chứng: db:init + `npm test` 288/288 (285 cũ + 3 mới); đặt đơn thật qua API ra order #1 (2 Cà phê đen, KM sản phẩm giảm 5.000đ, tổng 45.000đ) và hiện ở `GET /api/hoa-don` với trạng thái dang_pha_che, nhân viên "Khách tự đặt (online)"; `vite build` thành công.
+- Chưa làm: voucher ở trang khách (5b), nút phục vụ (5c). Hiện nhân viên đổi "Đã phục vụ" ở MOBILE (POS-07); web quản lý chỉ xem hóa đơn.
+- Chưa test trên XAMPP thật của người dùng; chưa chạy smoke UI (smoke-ui.mjs) cho trang /dat-hang.
+
+## Bước 5b — Tài khoản khách + bắt buộc đăng nhập khi đặt hàng (đã làm, đã test)
+**Quyết định mới của người dùng:** chưa đăng nhập chỉ được XEM menu; phải đăng nhập mới được thêm vào giỏ, đặt hàng, dùng voucher. Nút "Phục vụ" nằm ở TRANG ORDER ONLINE trên app mobile của nhân viên: chọn một order online trong trang đó rồi bấm Phục vụ.
+**Kế hoạch còn lại:** 5c voucher khi khách đặt (xem trước tiền giảm, ghi vào hóa đơn) | 5d giao diện web khách (đăng nhập/đăng ký, khóa giỏ khi chưa đăng nhập, ô voucher) | 5e mobile: trang "Order online" + nút Phục vụ (backend: lọc `nguon=online`, API phục vụ) | 5f kiểm tra toàn bộ + đóng gói.
+**CSDL (phải `npm run db:init` lại, hoặc chạy `database/migration-dat-hang-online.sql` để giữ dữ liệu cũ):**
+- `KhachHang.mat_khau_hash` (NULL = khách tạo tại quầy, chưa có tài khoản online).
+- `HoaDon.nguon` ENUM('quay','online') mặc định 'quay'; `HoaDon.ma_nhan_vien_phuc_vu` + `thoi_gian_phuc_vu` (dành cho 5e, đã thêm sớm để khỏi phải db:init lần nữa); chỉ mục `idx_hoadon_nguon (nguon, trang_thai)`; FK `fk_hoadon_nv_phucvu`.
+- Đã thử nâng cấp bằng migration trên CSDL dựng từ schema CŨ: cột và chỉ mục giống hệt schema.sql mới, dữ liệu cũ còn nguyên.
+**Backend (`/api/cong-khai`):** `GET /menu` (công khai) | `POST /dang-ky` {ten_khach_hang, so_dien_thoai, mat_khau} | `POST /dang-nhap` {so_dien_thoai, mat_khau} | `GET /toi` (token khách) | `POST /dat-hang` (token khách) {items:[{ma_san_pham, so_luong, ghi_chu?}]} — KHÔNG còn gửi tên/SĐT; khách lấy từ token (gửi `ma_khach_hang` giả mạo bị bỏ qua).
+- Token khách: JWT cùng khóa ký, có `loai: 'khach'`, `sub` = mã KHÁCH. `auth.service.xacThucToken` (nhân viên) TỪ CHỐI mọi token có `loai`, vì `sub` của khách có thể trùng mã tài khoản nhân viên (nếu không chặn, khách đăng ký có mã trùng sẽ thành admin). Test ép trùng số và đã thử ĐỘT BIẾN: bỏ chốt chặn -> test 7 fail.
+- Mật khẩu khách: cùng luật `matKhauMoi` (8–72 ký tự, có chữ và số), băm bcrypt; sai mật khẩu và SĐT chưa đăng ký trả CÙNG một lỗi (401 SAI_THONG_TIN, có so sánh giả để thời gian không lộ).
+- Giới hạn tần suất theo IP: đăng ký/đăng nhập 20 lần/10 phút; đặt hàng 8 lần/10 phút.
+- Order đặt xong: `nguon='online'`, `dang_pha_che`, gắn `ma_khach_hang` của khách (nên được cộng điểm khi thanh toán), nhân viên tạo = "Khách tự đặt (online)", dòng đầu có ghi chú `[Online] tên - SĐT`. `hoaDonService.taoOrder` nhận thêm tham số `nguon` (mặc định 'quay' nên POS không đổi).
+**Quyết định cần bạn duyệt:** (1) Khách đã được nhân viên tạo tại quầy (có SĐT, chưa có mật khẩu): đăng ký bằng đúng SĐT đó = nhận lại thẻ + giữ điểm/tên cũ (`da_co_the_thanh_vien: true`). Hệ quả: ai biết SĐT của khách quầy chưa đăng ký đều đăng ký trước được. Muốn chặt hơn thì cần mã xác nhận qua SMS hoặc nhân viên kích hoạt. (2) Chưa có đổi/quên mật khẩu khách.
+**Test:** `tests/cong-khai.test.js` viết lại (9 test: menu công khai, đặt khi chưa đăng nhập/token nhân viên -> 401, kiểm tra đầu vào đăng ký, đăng ký/trùng 409, đăng nhập, nhận lại thẻ quầy, token không dùng lẫn, giỏ trống/sản phẩm lạ, đặt thành công đúng khách). Backend toàn bộ 294/294 (285 cũ + 9). Script: `scripts/kiem-tra-cong-khai.sh` (luồng đăng ký -> đặt -> đơn hiện ở nhân viên).
+**Sự cố gặp khi làm:** `schema.sql` có `USE cafe_management`, nên lệnh thử migration ban đầu của tôi ghi đè nhầm CSDL cafe_management trong sandbox; đã `db:init` lại, không ảnh hưởng mã nguồn. Phép thử nâng cấp làm lại bằng `sed` đổi tên CSDL.
+**Giới hạn đã biết (ĐÃ SỬA ở 5d):** trang `/dat-hang` (DatHang.jsx) vẫn gửi tên + SĐT kiểu cũ nên NÚT ĐẶT trên giao diện sẽ báo 401 cho đến khi làm 5d; xem menu vẫn chạy. Chưa test trên XAMPP thật của người dùng.
+
+### 5b (bổ sung) — Đổi mật khẩu khách (đã làm, đã test)
+**Người dùng chốt:** giữ nguyên cách "đăng ký bằng SĐT của khách quầy = nhận lại thẻ" (chưa cần SMS); làm ĐỔI mật khẩu; QUÊN mật khẩu để sau.
+- `POST /api/cong-khai/doi-mat-khau` (token khách) {mat_khau_cu, mat_khau_moi}: sai mật khẩu cũ -> 401 `SAI_MAT_KHAU_CU`; mới trùng cũ -> 400 `MAT_KHAU_MOI_TRUNG_CU`; mới yếu/trường lạ -> 400; đúng -> 200 {da_doi, token MỚI}. Khóa dòng khách (FOR UPDATE) trong transaction.
+- Token khách có thêm `pv` = dấu vân tay (sha256, 16 ký tự đầu) của băm mật khẩu hiện tại; `xacThucKhach` so với CSDL ở mỗi yêu cầu (1 truy vấn, thay cho truy vấn cũ). Đổi mật khẩu => băm đổi => MỌI token cũ bị từ chối ngay (401 `PHIEN_HET_HIEU_LUC`), kể cả token kẻ xấu đang giữ. Khác phía nhân viên (token còn sống đến khi hết hạn).
+- Giới hạn tần suất tách ra `middlewares/gioi-han.js` (`taoGioiHan`), dùng cho đăng ký/đăng nhập/đổi mật khẩu (20 lần/10 phút/IP, chỉnh bằng env `CONG_KHAI_TOI_DA_DANG_NHAP`; test đặt 1000) và đặt hàng (8 lần/10 phút).
+- Test: `cong-khai.test.js` thêm test 10 (đổi mật khẩu đủ nhánh: không token, token nhân viên, sai cũ, trùng cũ, yếu, trường lạ, lỗi không làm đổi gì, thành công làm token cũ chết/token mới sống/mật khẩu cũ không đăng nhập được); `gioi-han.test.js` mới (2 test, không cần CSDL). Đột biến: bỏ so sánh `pv` -> test 10 fail. Backend toàn bộ 297/297.
+- **Lưu ý cho 5d (frontend):** `SAI_MAT_KHAU_CU` và `SAI_THONG_TIN` trả HTTP 401; client của KHÁCH không được coi 401 là "hết phiên -> đăng xuất" cho hai mã này (chỉ đăng xuất khi `TOKEN_KHONG_HOP_LE`, `TOKEN_HET_HAN`, `PHIEN_HET_HIEU_LUC`, `CHUA_DANG_NHAP`). Sau khi đổi mật khẩu thành công phải thay token đã lưu bằng token mới trả về.
+- Chưa làm: quên mật khẩu (theo yêu cầu). Chưa test trên XAMPP thật của người dùng.
+
+## Bước 5c — Voucher khi khách đặt hàng (đã làm, đã test)
+**Yêu cầu:** khách ĐÃ ĐĂNG NHẬP được nhập voucher khi đặt; chưa đăng nhập chỉ xem. Tái dùng nghiệp vụ voucher có sẵn (Bước 4/4b), không viết lại.
+**API mới / đổi (`/api/cong-khai`, đều cần token khách):**
+- `POST /dat-hang/xem-truoc` {items, ma_code?} -> {tong_tien_hang, tong_giam_san_pham, tien_sau_giam_san_pham, uu_dai:{khuyen_mai_hoa_don, voucher:{ma_code,ten,so_tien}, tong_giam, tong_phai_tra}}. KHÔNG tạo đơn, KHÔNG trừ kho. Voucher sai -> lỗi có mã: 404 không tồn tại | 409 `VOUCHER_HET_HAN`, `VOUCHER_CHUA_BAT_DAU`, `VOUCHER_CHUA_DU_DIEU_KIEN`, `VOUCHER_HET_LUOT`, `VOUCHER_KHACH_DA_DUNG`, `VOUCHER_DANG_GIU_O_DON_KHAC`. Giới hạn 60 lần/10 phút/IP.
+- `POST /dat-hang` {items, ma_code?}: ma_code tùy chọn, gõ thường/hoa đều nhận (tự IN HOA), để trống = không dùng. Có voucher thì phản hồi có thêm `uu_dai` (số tiền dự kiến; số chốt là lúc nhân viên thanh toán).
+**Cách làm (`hoa-don.service`):** `taoOrder` nhận thêm `ma_code`; voucher được KIỂM TRA VÀ GẮN trong CÙNG transaction với tạo order + trừ kho => voucher sai thì không có đơn nào và kho không bị trừ (đã thử trên DB thật: tồn kho giữ nguyên). Mới: `xemTruocOrder`, `kiemTraVoucherOnline`, `layVaKiemTraSanPham` (tách từ taoOrder, hành vi cũ giữ nguyên), repo `demDonMoGiuVoucher`; `uuDaiService.luotDungCuaKhach`. Công thức xem trước = công thức tạo đơn thật (khuyến mãi sản phẩm -> khuyến mãi hóa đơn -> voucher).
+**Luật thêm (quyết định của tôi, cần bạn duyệt):** lượt voucher chỉ bị tính lúc THANH TOÁN (luật cũ của POS). Nếu để nguyên, khách đặt nhiều đơn cùng giữ voucher "mỗi khách 1 lần" sẽ thấy giảm giá ở mọi đơn nhưng chỉ đơn thanh toán đầu tiên được giảm. Nên: voucher có `moi_khach_toi_da` chỉ được giữ trên số đơn CHƯA thanh toán/hủy bằng số lượt khách còn lại (409 `VOUCHER_DANG_GIU_O_DON_KHAC`); hủy đơn thì dùng lại được. Voucher chỉ giới hạn TỔNG lượt (`so_luot_toi_da`) thì vẫn không "giữ chỗ": nếu hết lượt trước khi nhân viên thanh toán, nhân viên phải bỏ voucher rồi thanh toán lại (đúng hành vi POS hiện tại).
+**Nhân viên thấy gì:** đơn online đã gắn voucher; `GET /api/hoa-don/:ma` trả `uu_dai.voucher` (test đã kiểm). Thanh toán kiểm tra lại voucher nghiêm ngặt như mọi đơn.
+**Kiểm tra:** `cong-khai.test.js` 17 test (thêm 8: xem trước, lỗi voucher, cộng dồn với KM hóa đơn của dữ liệu mẫu, đặt voucher sai không tạo đơn/không trừ kho, đặt có voucher + nhân viên thấy, đặt không voucher giữ nguyên, voucher 1 lần/khách + hủy đơn dùng lại). Đột biến: (1) bỏ luật giữ-voucher -> test 17 fail; (2) bỏ kiểm tra voucher trong transaction -> test 14, 15, 17 fail. Backend toàn bộ 304/304. `scripts/kiem-tra-cong-khai.sh` chạy thật với voucher mẫu CHAOBAN/HETHAN.
+**Env mới:** `CONG_KHAI_TOI_DA_DAT_HANG` (mặc định 8 đơn/10 phút/IP), `CONG_KHAI_TOI_DA_DANG_NHAP` (20). Test đặt 1000.
+**Cho 5d (frontend):** nút "Áp dụng" gọi `xem-truoc`; hiển thị `uu_dai`; lỗi voucher hiển thị `thong_bao` ngay dưới ô nhập, không xóa giỏ; khi bấm Đặt gửi cùng `ma_code`; nếu sau khi xem trước voucher mới hết hiệu lực thì `dat-hang` báo lỗi, giữ giỏ cho khách sửa. Chưa test trên XAMPP thật của người dùng.
+
+
+## Bước 5d — Giao diện web khách + tách `/quan-ly` (đã làm, đã test)
+**Yêu cầu:** trang khách là trang mặc định (vào `localhost:5173` là thấy); web quản lý chỉ vào bằng `/quan-ly`.
+
+**Cách làm (frontend):**
+- `src/main.jsx`: nếu `location.pathname` bắt đầu bằng `/quan-ly` -> render web quản lý cũ trong `<BrowserRouter basename="/quan-ly">`; ngược lại render trang khách. Hai bên là chunk lazy riêng (khách không tải mã quản lý). Mã quản lý GIỮ NGUYÊN (mọi `Link/navigate('/...')` tự cộng `/quan-ly`). Đã bỏ route `/dat-hang` khỏi `AppRoutes.jsx`.
+- `api/cong-khai.api.js` (viết lại): client riêng cho khách, token khóa `khach_token` (tách `cafe_token` của nhân viên). 401 -> xóa token + mở hộp đăng nhập, TRỪ `SAI_THONG_TIN`, `SAI_MAT_KHAU_CU`.
+- `pages/cong-khai/KhachAuthModal.jsx` (mới): đăng nhập / đăng ký / đổi mật khẩu (nhập lại mật khẩu mới; thành công thì thay token mới).
+- `pages/cong-khai/DatHang.jsx`: chưa đăng nhập -> xem menu được, bấm thêm món/Buy now/đặt -> hộp đăng nhập; đã đăng nhập -> tên khách + menu (đổi mật khẩu, đăng xuất); giỏ có ô **Mã voucher + Áp dụng** (gọi `xem-truoc`, tự tính lại khi đổi giỏ), hiện giảm khuyến mãi hóa đơn/voucher, lỗi voucher hiện dưới ô nhập (không xóa giỏ); gửi đơn kèm `ma_code`. Mật khẩu tối thiểu 6 ký tự (khớp backend).
+- Script `frontend/scripts/*.mjs`: URL mặc định -> `http://localhost:4173/quan-ly`. `cach_chay.md` cập nhật.
+
+**Kiểm thử:** Playwright (backend + MariaDB thật): menu hiện khi chưa đăng nhập; thêm món -> hộp đăng nhập; đăng ký; voucher sai báo lỗi; CHAOBAN áp dụng (70.000 - 2.500 - 6.750 = 60.750₫); gửi đơn ra số thứ tự; F5 giữ đăng nhập; sai mật khẩu cũ KHÔNG đăng xuất; đổi mật khẩu xong token mới dùng được; `/quan-ly` -> `/quan-ly/dang-nhap`; không lỗi console. `smoke-ui` + `smoke-trang-an` (web quản lý) vẫn chạy hết "ok" dưới `/quan-ly`.
+**Lưu ý:** khi triển khai tĩnh, máy chủ phải trả `index.html` cho cả `/quan-ly/*`. Chưa test trên XAMPP thật của người dùng. Còn lại: 5e mobile (Order online + nút Phục vụ), 5f kiểm tra tổng + đóng gói.
+
+
+## Bước 5d+ — Cột ảnh sản phẩm + upload ở trang quản lý (đã làm, đã test)
+**Trước đó:** bảng `SanPham` KHÔNG có cột ảnh (chỉ ảnh trang trí Brewvie gắn theo tên món trong frontend).
+
+**CSDL:** `SanPham.hinh_anh VARCHAR(100) NULL` (chỉ lưu TÊN FILE). `schema.sql` đã thêm; DB cũ chạy `database/migration-anh-san-pham.sql` (1 lệnh ALTER).
+**Backend:**
+- File lưu ở `backend/uploads/san-pham/<ma>-<12 hex ngẫu nhiên>.<jpg|png|webp>` (đổi bằng env `UPLOAD_DIR`); `.gitignore` bỏ qua nội dung thư mục. Tên có chuỗi ngẫu nhiên -> mỗi lần đổi ảnh là URL mới, cache 30 ngày an toàn.
+- `app.js`: `express.static` tại `/uploads` (công khai, `index:false`, `dotfiles:ignore`) vì khách chưa đăng nhập vẫn xem menu.
+- API (admin + quản lý): `PUT /api/san-pham/:ma/anh` (body = nguyên file, Content-Type image/jpeg|png|webp, tối đa 2MB, KHÔNG cần thêm thư viện multer) và `DELETE /api/san-pham/:ma/anh`. Kiểu ảnh xác định bằng BYTE ĐẦU FILE (`utils/luu-anh.js`), không tin Content-Type/đuôi -> file HTML/GIF đội lốt bị 400. Quá 2MB -> 413 `FILE_QUA_LON`.
+- Thứ tự an toàn: ghi file mới -> cập nhật cột -> xóa file cũ. Xóa sản phẩm cũng xóa file. Mọi API sản phẩm/menu (nhân viên + khách `cong-khai/menu`) trả thêm `hinh_anh` = `/uploads/san-pham/...` hoặc `null`.
+**Frontend:** `vite.config.js` proxy thêm `/uploads`; `http.taiLen` + `urlAnh` (ghép theo máy chủ khi `VITE_API_URL` trỏ nơi khác). Trang Sản phẩm: cột "Ảnh" (thumbnail), panel có khung xem ảnh + Chọn/Đổi/Xóa ảnh (sửa: lưu ngay khi chọn; thêm mới: chọn trước, tải lên sau khi tạo sản phẩm). Trang khách: thẻ món và giỏ hàng dùng ảnh upload, không có thì dùng ảnh Brewvie/biểu tượng như cũ.
+**Test:** `tests/san-pham-anh.test.js` (9 test; thư mục tạm): null ban đầu, upload + phục vụ không cần token, thay ảnh xóa file cũ, byte đầu giả, sai Content-Type/không body/413, phân quyền 401/403/404, path traversal, xóa ảnh, xóa sản phẩm xóa file. Mutation: bỏ xóa file cũ (3 test fail), bỏ kiểm byte đầu (1 fail), bỏ xóa file khi xóa sản phẩm (1 fail). Toàn backend **313/313**. Playwright: upload ở /quan-ly/san-pham -> thumbnail + panel -> trang khách `/` hiện ảnh, không lỗi console.
+**Lưu ý:** khi triển khai thật, thư mục `backend/uploads` cần được giữ lại giữa các lần cập nhật/triển khai; nếu có reverse proxy, chuyển cả `/uploads` về backend.
+
+
+## Bước 5e — Mobile: trang "Order online" + nút "Phục vụ đơn này" (đã làm, đã test)
+**Yêu cầu:** trên app mobile của nhân viên có trang hiển thị order online; nhân viên chọn một order rồi bấm "Phục vụ đơn này" thì order đó được phục vụ.
+
+**Backend (`modules/hoa-don`):**
+- `GET /api/hoa-don/online` (mọi quyền đăng nhập; token khách bị 401): order `nguon='online'` đang **chờ** (KHÔNG giới hạn ngày, đơn cũ không bị bỏ sót) + đã phục vụ **hôm nay**; đơn chờ trước, cũ nhất trước, tối đa 100. Mỗi đơn đủ chi tiết: khách + SĐT, món/ghi chú, voucher, `uu_dai.tong_phai_tra`.
+- `POST /api/hoa-don/:ma/phuc-vu`: chỉ order online đang `dang_pha_che`. Trong transaction: khóa dòng hóa đơn (FOR UPDATE) rồi `UPDATE ... WHERE trang_thai='dang_pha_che'` -> ghi `trang_thai='da_phuc_vu'`, `ma_nhan_vien_phuc_vu` (người bấm), `thoi_gian_phuc_vu`. Lỗi: 409 `ORDER_DA_PHUC_VU` ("Order này đã được <tên> phục vụ rồi") khi người khác bấm trước; 409 `KHONG_PHAI_ORDER_ONLINE` (order quầy); 409 `HOA_DON_DA_DONG` (đã hủy/thanh toán); 404.
+- Chi tiết hóa đơn trả thêm `nguon`, `so_dien_thoai_khach`, `ma_nhan_vien_phuc_vu`, `ten_nhan_vien_phuc_vu`, `thoi_gian_phuc_vu`.
+- `PATCH /:ma/trang-thai -> da_phuc_vu` (nút "Đã phục vụ" cũ) cũng ghi người/giờ phục vụ; khi gọi thêm ly làm order quay về `dang_pha_che` thì xóa dấu phục vụ (lần phục vụ sau ghi lại đúng).
+- Sau khi phục vụ, quy trình còn lại như cũ: khách trả tiền tại quầy, nhân viên mở chi tiết order và thanh toán (voucher đã gắn từ lúc khách đặt).
+
+**Mobile (`mobile/src`):** tab mới **Order online** (`app/(tabs)/online.tsx`, `api/hoa-don.ts`: `orderOnline`, `phucVuOrder`). Bộ lọc "Chờ phục vụ" / "Đã phục vụ hôm nay", huy hiệu số đơn chờ, thẻ đơn (khách, SĐT, món, voucher, tiền phải trả). **Chạm thẻ để chọn** -> thanh dưới hiện nút **Phục vụ đơn này** (+ liên kết "Xem chi tiết / thanh toán"). Đơn đã phục vụ chỉ có "Xem chi tiết" (không phục vụ lần 2). Lỗi 409 hiện đúng thông báo rồi tự tải lại danh sách. Tự làm mới mỗi 15 giây khi đang mở tab, kéo xuống để làm mới.
+
+**Kiểm thử:** `tests/hoa-don-online.test.js` (8 test): danh sách (không lẫn order quầy, 401, token khách bị chặn), đơn chờ từ hôm qua vẫn hiện, phục vụ ghi đúng người/giờ, bấm lần 2 -> 409 kèm tên và không ghi đè, **2 nhân viên bấm cùng lúc x5 lần: đúng 1 thắng**, order quầy/đã hủy/không tồn tại, PATCH thủ công + quay về pha chế. Mutation: bỏ kiểm `nguon`, bỏ ghi người phục vụ ở PATCH, bỏ lọc `nguon` ở danh sách, bỏ xóa dấu phục vụ -> mỗi lần đúng 1 test fail. Toàn backend **321/321**. Mobile: `tsc` (chỉ còn lỗi kiểu màu ở `_layout.tsx` có từ trước, không do 5e), `eslint` sạch, `expo export --platform web` ok, `smoke-order-online` 10/10 (mới), smoke-web 30/30, smoke-goi-mon 31/31, smoke-thanh-toan 14/14, smoke-khach 15/15.
+**Sửa script smoke cũ:** thêm tab "Order online" làm regex `/Order/` trùng 2 tab -> đổi thành `/Order(?! online)/`; và `nut('Tất cả')` trùng 2 nút (đã lỗi sẵn trước 5e, kiểm trên bản không có 5e) -> `.last()`.
+**Chưa làm/để ý:** chưa chạy app thật trên điện thoại/Expo Go (chỉ bản web + API giả); chưa thông báo đẩy khi có đơn mới (hiện tự làm mới 15 giây). Còn lại: 5f kiểm tra tổng + đóng gói.
+
+
+## Bước 5e+ — Trang khách: hero lấy ảnh sản phẩm, chuyển giữa các sản phẩm (đã làm, đã test)
+**Lỗi:** hero cố định 5 ly Brewvie ghép theo TÊN (Mocha, Cappuccino, Latte, Espresso/Cà phê đen, Cold brew); ảnh tải lên không được dùng ở hero nên giao diện lệch/trống, và ảnh chụp chữ nhật không hợp kiểu "ly cắt nền".
+**Sửa (`pages/cong-khai/DatHang.jsx`, `dat-hang.css`):**
+- `tatCa` = mọi món còn hàng (tối đa 15), món có ảnh tải lên xếp trước, rồi món có ảnh Brewvie, còn lại theo thứ tự menu. Ảnh: ảnh tải lên > ảnh ly Brewvie theo tên > ảnh mặc định.
+- Ảnh GIỮA (hero) = ảnh sản phẩm đang chọn, đổi mượt khi chọn món khác; tên/giá/mô tả bên phải đi theo. Món chưa có mô tả riêng dùng câu chung.
+- Desktop: 5 ô theo đúng toạ độ thiết kế; có hơn 5 món thì hiện mũi tên ‹ › trượt qua toàn bộ món. Mobile: hàng cuộn ngang liệt kê mọi món.
+- Ảnh tải lên (đường dẫn `/uploads/`) hiển thị dạng khung bo góc `object-fit: cover` (không dùng đổ bóng kiểu ly cắt nền), ẩn khói; ảnh Brewvie giữ nguyên kiểu cũ. Hiệu ứng bay vào giỏ cũng dùng ảnh sản phẩm.
+**Kiểm tra:** Playwright desktop 1280 và mobile 390 với ảnh ngang/dọc: chọn món đổi ảnh giữa + tên, mũi tên trượt đúng, mua khi chưa đăng nhập vẫn hiện hộp đăng nhập, không lỗi console; kịch bản đăng ký/voucher/đặt hàng cũ vẫn qua.
+
+
+## Bước 5f — Kiểm tra tổng thể + đóng gói (đã làm)
+**Kết quả (DB dựng mới bằng `npm run db:init`, MariaDB 10.11):**
+- Backend `npm test`: **321/321**.
+- Migration: DB dựng từ schema GỐC (trước bước 5) + `migration-dat-hang-online.sql` + `migration-anh-san-pham.sql` so với `schema.sql` mới: cột, chỉ mục, ràng buộc **giống hệt**. Mỗi file chạy 1 lần (chạy lại báo trùng cột).
+- E2E bằng curl (`scripts/kiem-tra-cong-khai.sh`, đã thêm bước Order online/phục vụ): chưa đăng nhập đặt -> 401; xem trước voucher; HETHAN -> 409; đặt với CHAOBAN; đặt tiếp -> 409 `VOUCHER_DANG_GIU_O_DON_KHAC`; nhân viên thấy order -> phục vụ -> `da_phuc_vu` + tên người; bấm lần 2 -> 409; token khách gọi API nhân viên -> 401.
+- Web (Playwright): kịch bản khách (xem menu, khóa giỏ khi chưa đăng nhập, đăng ký, voucher, gửi đơn, F5 giữ phiên, đổi mật khẩu, `/quan-ly` -> đăng nhập) 12/12; upload ảnh ở quản lý -> hiện ở trang khách + hero chọn món/mũi tên/mobile, không lỗi console; `smoke-ui` 151 ok, `smoke-trang-an` 29 ok.
+- Mobile: eslint sạch, `expo export --platform web` ok; smoke-web 30/30, goi-mon 31/31, thanh-toan 14/14, order-online 10/10, khach 15/15. `tsc` chỉ còn lỗi kiểu màu ở `app/(tabs)/_layout.tsx` có từ trước.
+**Chưa kiểm được trong môi trường này (nên tự thử):** app mobile trên điện thoại/Expo Go thật; XAMPP/MySQL của máy bạn (đã test MariaDB 10.11); triển khai tĩnh cần SPA fallback cho `/quan-ly/*`; Google Fonts bị chặn trong sandbox nên chưa thấy phông thật.
+**Chưa làm theo yêu cầu:** quên mật khẩu, xác thực SMS, thông báo đẩy đơn mới.
+**Tổng các bước 5:** 5a web khách (cũ) → 5b tài khoản khách + order online → 5c voucher → 5d giao diện khách + `/quan-ly` → ảnh sản phẩm → 5e mobile Order online + Phục vụ → hero theo sản phẩm → 5f.
+
+## Sửa lỗi thẻ món có ảnh (trang khách)
+**Lỗi:** thẻ món có ảnh tải lên bị ảnh gốc kéo cao (ảnh `height:100%` trong ô lưới cao tự động), đẩy tên + loại món ra ngoài thẻ (chỉ còn thấy giá), nhãn SALE bị ảnh che.
+**Sửa (`dat-hang.css`):** `.bw-card-pic img.bw-up` đặt `position:absolute; inset:0` trong khung cao cố định 130px (100px trên mobile), `object-fit: cover`; `.bw-badge{z-index:3}`. Kiểm tra bằng Playwright với ảnh vuông/ngang/dọc: 0 thẻ tràn (tên, giá luôn nằm trong thẻ) ở 1280px và 390px.
+
+## Gắn nhân viên vào đơn online khi bấm "Phục vụ đơn này"
+**Trước:** đơn online do tài khoản ảo "Khách tự đặt (online)" tạo nên `HoaDon.ma_nhan_vien` mãi là tài khoản ảo; người phục vụ chỉ nằm ở cột phụ `ma_nhan_vien_phuc_vu`.
+**Nay (`hoa-don.repository.js › danhDauPhucVu`):** khi phục vụ, cùng câu UPDATE (nên cũng nguyên tử, người bấm sau không chiếm đơn) đặt `ma_nhan_vien` = nhân viên bấm CHỈ với đơn `nguon='online'`; order tại quầy giữ nguyên người tạo. Hệ quả: chi tiết/danh sách hóa đơn hiện đúng tên nhân viên, lọc `?ma_nhan_vien=` thấy đơn, và khi thanh toán `HoaDonDaThanhToan.ma_nhan_vien` (nguồn của báo cáo doanh thu theo nhân viên BC-06) là người phục vụ (đã kiểm: phục vụ bởi Quản lý, thanh toán bởi Nhân viên -> ghi nhận cho Quản lý). Cột `ma_nhan_vien_phuc_vu` + `thoi_gian_phuc_vu` vẫn giữ để biết giờ phục vụ. Không đổi schema.
+**Test:** `hoa-don-online.test.js` 9 test (thêm: đơn online ban đầu thuộc tài khoản ảo, quầy giữ người tạo, lọc theo nhân viên, người thắng cuộc đua là người được gắn, người bấm sau không chiếm). Mutation (bỏ gắn nhân viên) -> 5 test fail. Backend 322/322.
+
+## Bước 5i — Panel chi tiết cao cố định: hết giật khi rê chuột (Hóa đơn, Sản phẩm, Khuyến mãi)
+**Lỗi:** panel chi tiết khi rê chuột cao theo độ dài nội dung, và lúc "Đang tải…" thì rất thấp, nên rê từ dòng ngắn sang dòng dài khung đổi chiều cao liên tục. Đo trên dữ liệu mẫu thật của bạn: panel Hóa đơn nhảy 598–714px, Sản phẩm 143–602px. Trang Khuyến mãi (tab "Theo sản phẩm") dùng cùng kiểu panel nên cũng giật (đo trên dữ liệu giả của script: 411–1043px).
+**Sửa (`styles/index.css`):** lớp `.panel-on-dinh`: chiều cao cố định `min(720px, 100vh − 32px)`, nội dung dài cuộn bên trong panel, `scrollbar-gutter: stable` giữ bề rộng nội dung khi có thanh cuộn, phần tử con `flex-shrink: 0` (panel là cột flex, không để con co lại thay vì cuộn). Áp cho: `HoaDonPanel` + panel trống của Hóa đơn; `SanPhamXem`, `SanPhamPanel` (panel sửa) + panel trống của Sản phẩm; `KhuyenMaiXem`, `KhuyenMaiPanel` (panel sửa) + panel trống của Khuyến mãi (`TheoSanPham.jsx`). Xem nhanh, sửa và trống cùng một chiều cao.
+- Quy tắc `.hai-cot-32 .cot-phai .panel` (overflow: visible) có độ ưu tiên cao hơn nên thêm `.hai-cot-32 .cot-phai .panel.panel-on-dinh` để vẫn cuộn bên trong.
+- Dưới 900px (bố cục xếp dọc) panel giữ chiều cao tự nhiên (`height: auto`).
+- In hóa đơn: `@media print { .panel-on-dinh { height: auto; overflow: visible } }` để bản in không bị cắt ở 720px.
+- Không đổi: các tab "Theo hóa đơn" và "Voucher" (`UuDaiHoaDon.jsx`) và các trang khác (Khách hàng, Nhân sự, Kho) vì chỉ mở panel khi bấm, không rê chuột. Nếu muốn đồng nhất, thêm `panel-on-dinh` tương tự.
+**Kiểm tra:** script mới `frontend/scripts/smoke-hover-panel.mjs` (API giả, nội dung dài ngắn rất khác nhau, có độ trễ giả để thấy "Đang tải…") rê qua 10 dòng × 2 vòng ở 1360×900 và 1 vòng ở 1360×700, đo chiều cao panel, chiều cao trang, vị trí + bề rộng bảng và panel, panel trống/sửa/xem nhanh cùng chiều cao, 800px không bị ép 720px, chế độ in không bị cắt. Trên bản gốc: 16 mục FAIL; sau khi sửa: 37/37 đạt (script chạy với thanh cuộn THẬT, vì Chromium headless mặc định ẩn thanh cuộn và che mất lỗi bên dưới). `smoke-ui` vẫn 151/151, `smoke-trang-an` 29/29, `npm test` frontend 52/52, build không lỗi, đã xem ảnh `anh-smoke/hover-panel-*.png`. Không chạy lại bộ test backend vì chỉ sửa frontend. Chạy lại: `cd frontend && npm run build && (npx vite preview --port 4173 &) && node scripts/smoke-hover-panel.mjs`.
+**Chưa kiểm được:** trình duyệt Safari/Firefox (chỉ đo bằng Chromium); thanh cuộn kiểu cổ điển của Windows (gutter có thể rộng hơn macOS); dữ liệu thật dài hơn dữ liệu giả.
+**Lỗi thanh cuộn kép (người dùng báo sau, panel sửa Khuyến mãi):** hiện 2 thanh cuộn chồng nhau (một trong panel, một ngoài). Nguyên nhân: panel sửa có `label.sr-only` là `position: absolute`; quy tắc `.hai-cot-32 .cot-phai .panel` ép panel `position: static` nên panel không phải khung chứa của label, `overflow` của panel không cắt được nó, label nằm ở độ sâu ~1772px làm `.cot-phai` cuộn theo (scrollHeight 1455 > 720). **Sửa:** `.hai-cot-32 .cot-phai .panel.panel-on-dinh { position: relative; top: auto }` (`top: auto` vì `.panel` nền có `top: 16px` cho sticky, nếu thiếu panel bị đẩy xuống 16px và lại sinh thanh cuộn ngoài). Script thêm mục "không có thanh cuộn kép" (cột phải không cuộn ngoài panel ở cả trạng thái trống, xem nhanh, sửa); đã thử đột biến: bỏ dòng sửa thì mục này FAIL, có dòng sửa thì đạt.

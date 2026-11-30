@@ -280,6 +280,19 @@ table.bang.bang-nho th { white-space: nowrap; }
 .hai-cot-32 .cot-phai .panel { width: auto; max-width: 100%; flex: none; position: static; max-height: none; overflow: visible; box-sizing: border-box; }
 @media (max-width: 900px) { .hai-cot-32 > .chinh, .hai-cot-32 > .cot-phai { flex: 1 1 100%; } .hai-cot-32 > .cot-phai { position: static; max-height: none; overflow: visible; } }
 
+/* Panel chi tiết (Hóa đơn, Sản phẩm, Khuyến mãi) có chiều cao CỐ ĐỊNH để rê chuột qua các dòng không làm khung giật:
+   không còn cao/thấp theo độ dài nội dung hay lúc "Đang tải…". Nội dung dài thì cuộn bên trong panel; scrollbar-gutter giữ bề rộng
+   nội dung khi xuất hiện thanh cuộn. Áp cho panel xem nhanh, panel sửa và panel trống (cùng một chiều cao). */
+.panel-on-dinh { height: min(720px, calc(100vh - 32px)); overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable; }
+.panel-on-dinh > * { flex-shrink: 0; } /* panel là cột flex: không để phần tử con co lại thay vì cuộn */
+.hai-cot-32 .cot-phai .panel.panel-on-dinh { overflow-x: hidden; overflow-y: auto; position: relative; top: auto; } /* ghi đè overflow: visible của .cot-phai .panel ở trên. position: relative để phần tử absolute bên trong (vd label.sr-only) bị cắt theo panel, nếu không nó làm .cot-phai cuộn theo và sinh THANH CUỘN KÉP */
+/* Dưới 900px bố cục xếp dọc: panel giữ chiều cao tự nhiên theo nội dung */
+@media (max-width: 900px) {
+  .panel-on-dinh { height: auto; }
+  .hai-cot-32 .cot-phai .panel.panel-on-dinh { overflow-y: visible; }
+}
+@media print { .panel-on-dinh { height: auto; overflow: visible; } } /* in hóa đơn: không cắt theo chiều cao cố định */
+
 /* Báo cáo > Sản phẩm: danh sách top (trái) và biểu đồ cột (phải) cân đối 1:1; dưới 900px xếp dọc */
 .bc-sp { align-items: flex-start; }
 .bc-sp > .the { flex: 1 1 0; min-width: 0; box-sizing: border-box; }
@@ -291,3 +304,10 @@ table.bang.bang-nho th { white-space: nowrap; }
 .bc-sp > .the:last-child { flex: 2 1 0; }
 .bc-sp .bd-cuon svg { min-width: 340px; }
 @media (max-width: 900px) { .bc-sp > .the:first-child, .bc-sp > .the:last-child { flex: 1 1 100%; } .bc-sp .bd-cuon svg { min-width: 460px; } }
+
+/* Ảnh sản phẩm (trang Sản phẩm) */
+.sp-thumb { width: 40px; height: 40px; border-radius: 8px; object-fit: cover; background: var(--nen-phu, #f2f2f2); display: inline-grid; place-items: center; color: #999; }
+.sp-thumb-trong { border: 1px dashed #ccc; }
+.sp-anh { width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--nen-phu, #f2f2f2); display: grid; place-items: center; margin-bottom: 8px; }
+.sp-anh img { width: 100%; height: 100%; object-fit: cover; }
+.sp-anh-trong { color: #888; font-size: 14px; }
