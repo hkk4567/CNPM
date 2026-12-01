@@ -154,10 +154,18 @@ async function xepLich({ ma_nhan_vien, ma_ca, ngay_lam }) {
 }
 
 // ---------- NS-06 ----------
+// Ca của ngày đã qua là lịch sử (làm căn cứ chấm công/đối chiếu) nên KHÔNG được gỡ: 409 PHAN_CONG_DA_QUA. Hôm nay và tương lai gỡ được.
 async function goPhanCong({ ma_nhan_vien, ma_ca, ngay_lam }) {
-  const n = await withTransaction(conn => repo.goPhanCong(ma_nhan_vien, ma_ca, ngay_lam, conn));
-  if (!n) throw loi.khongTimThay('Không tìm thấy phân công này');
-  return { da_xoa: true };
+  return withTransaction(async conn => {
+    const { d: homNay } = await repo.homNay(conn);
+    if (ngay_lam < homNay) {
+      if (!(await repo.coPhanCong(ma_nhan_vien, ma_ca, ngay_lam, conn))) throw loi.khongTimThay('Không tìm thấy phân công này');
+      throw loi.xungDot('PHAN_CONG_DA_QUA', `Ca làm việc ngày ${ngay_lam} đã qua (là lịch sử), không thể xóa`);
+    }
+    const n = await repo.goPhanCong(ma_nhan_vien, ma_ca, ngay_lam, conn);
+    if (!n) throw loi.khongTimThay('Không tìm thấy phân công này');
+    return { da_xoa: true };
+  });
 }
 
 // ---------- NS-07 ----------

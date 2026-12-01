@@ -151,19 +151,30 @@ const NHAN_DA_DONG = { da_thanh_toan: 'đã thanh toán', huy: 'đã hủy' };
 
 // Mọi thao tác sửa chạy trong transaction, KHÓA dòng hóa đơn trước, rồi mới kiểm tra trạng thái:
 // nhờ vậy sửa và thanh toán cùng lúc trên một hóa đơn không thể xen kẽ nhau.
-async function khoaOrderDangMo(ma, conn) {
+// Order ONLINE đã có người nhận ("Phục vụ đơn này") thì CHỈ người đó được thêm/sửa/xóa món, gắn khách, voucher, thanh toán, hủy.
+// Áp dụng cho mọi quyền (kể cả quản lý/admin). Người khác nhận 409 ORDER_DO_NGUOI_KHAC_PHU_TRACH kèm tên người phụ trách. Order quầy: không giới hạn.
+async function kiemTraNguoiPhuTrach(hd, maNhanVien, conn) {
+  if (hd.nguon !== 'online' || !hd.ma_nhan_vien_phuc_vu || hd.ma_nhan_vien_phuc_vu === maNhanVien) return;
+  const [r] = await conn.query('SELECT ho_ten FROM NhanVien WHERE ma_nhan_vien = ?', [hd.ma_nhan_vien_phuc_vu]);
+  const ten = r[0]?.ho_ten || 'nhân viên khác';
+  throw loi.xungDot('ORDER_DO_NGUOI_KHAC_PHU_TRACH', `Order online này do ${ten} phụ trách, chỉ ${ten} được xử lý`);
+}
+
+async function khoaOrderDangMo(ma, conn, nguoiDung) {
   const hd = await repo.khoaHoaDon(ma, conn);
   if (!hd) throw loi.khongTimThay('Không tìm thấy hóa đơn');
   if (NHAN_DA_DONG[hd.trang_thai]) {
     throw loi.xungDot('HOA_DON_DA_DONG', `Hóa đơn ${NHAN_DA_DONG[hd.trang_thai]}, không thay đổi được`);
   }
+  // Có truyền người thao tác (mọi thao tác sửa/thanh toán/hủy từ API): order online đã có người nhận thì CHỈ người đó được xử lý.
+  if (nguoiDung) await kiemTraNguoiPhuTrach(hd, nguoiDung.ma_nhan_vien, conn);
   return hd;
 }
 
 // thucHien có thể trả { canh_bao_kho } (khi vừa trừ kho); khi đó phản hồi kèm canh_bao_kho.
-function trongOrder(ma, thucHien) {
+function trongOrder(ma, thucHien, nguoiDung) {
   return withTransaction(async conn => {
-    const hd = await khoaOrderDangMo(ma, conn);
+    const hd = await khoaOrderDangMo(ma, conn, nguoiDung);
     const kq = await thucHien(conn, hd);
     const hoaDon = dinhDang(await repo.layHoaDon(ma, conn));
     return kq && kq.canh_bao_kho ? { ...hoaDon, canh_bao_kho: kq.canh_bao_kho } : hoaDon;
@@ -213,7 +224,7 @@ function chuanHoaDaLam(daLam, dongs) {
 }
 
 // POS-03: luôn thêm DÒNG MỚI (cùng sản phẩm, ghi chú khác là hai dòng). Trừ kho ngay phần ly mới thêm.
-function themDong(ma, { ma_san_pham, so_luong, ghi_chu }) {
+function themDong(ma, { ma_san_pham, so_luong, ghi_chu }, nguoiDung) {
   return trongOrder(ma, async (conn, hd) => {
     const [sp] = await sanPhamService.layNhieuSanPham([ma_san_pham], conn);
     if (!sp) throw loi.khongTimThay(`Không tìm thấy sản phẩm: ${ma_san_pham}`);
@@ -230,7 +241,7 @@ function themDong(ma, { ma_san_pham, so_luong, ghi_chu }) {
 // POS-04: đổi số lượng giữ nguyên mức giảm trên mỗi ly ĐÃ CHỤP của dòng (giam_gia = số ly mới x tổng mức giảm mỗi ly; không tính lại theo khuyến mãi hiện tại).
 //  - TĂNG: trừ kho phần chênh (thiếu thì 409, không đổi gì).
 //  - GIẢM: trả lại kho phần ly bị bỏ trừ `da_lam` (số ly trong phần bị bỏ đã làm xong; mặc định 0).
-function suaDong(ma, maChiTiet, { so_luong, ghi_chu, da_lam }) {
+function suaDong(ma, maChiTiet, { so_luong, ghi_chu, da_lam }, nguoiDung) {
   return trongOrder(ma, async (conn, hd) => {
     const dong = await repo.timDong(maChiTiet, ma, conn);
     if (!dong) throw loi.khongTimThay('Không tìm thấy dòng món trong hóa đơn');
@@ -261,7 +272,7 @@ function suaDong(ma, maChiTiet, { so_luong, ghi_chu, da_lam }) {
 }
 
 // POS-05: xóa cả dòng; da_lam = số ly của dòng đã làm xong (mặc định 0). Không xóa dòng cuối cùng (phải hủy order).
-function xoaDong(ma, maChiTiet, { da_lam } = {}) {
+function xoaDong(ma, maChiTiet, { da_lam } = {}, nguoiDung) {
   return trongOrder(ma, async (conn, hd) => {
     const tatCa = await repo.layDongCuaHoaDon(ma, conn);
     const dong = tatCa.find(d => d.ma_chi_tiet === maChiTiet);
@@ -296,19 +307,24 @@ function doiTrangThai(ma, trangThaiMoi, daLam, nguoiDung) {
     }
     if (trangThaiMoi === 'da_phuc_vu') await repo.danhDauPhucVu(ma, nguoiDung?.ma_nhan_vien ?? null, conn);   // ghi lại AI phục vụ, LÚC NÀO
     else await repo.doiTrangThai(ma, trangThaiMoi, conn);
-  });
+  }, nguoiDung);
 }
 
 // POS-09: hủy order = chuyển sang huy (cùng luật kho như trên).
-const huy = (ma, daLam) => doiTrangThai(ma, 'huy', daLam);
+const huy = (ma, daLam, nguoiDung) => doiTrangThai(ma, 'huy', daLam, nguoiDung);
 
 // POS-08: thanh toán, TẤT CẢ trong một transaction (một bước lỗi thì hủy hết, không để tiền/điểm lệch nhau).
 // KHÔNG đụng kho: nguyên liệu đã được trừ từ lúc gọi món. Thứ tự khóa: HoaDon -> KhachHang (khóa khách TRƯỚC khi ghi snapshot).
 //  1. khóa hóa đơn, kiểm tra còn mở (đã thanh toán/đã hủy: 409)  2. chốt tổng tiền từ các dòng
 //  3. ghi trạng thái da_thanh_toan  4. cộng điểm cho khách thành viên
-function thanhToan(ma, { phuong_thuc_thanh_toan }) {
+function thanhToan(ma, { phuong_thuc_thanh_toan }, nguoiDung) {
   return withTransaction(async conn => {
-    const hdKhoa = await khoaOrderDangMo(ma, conn);
+    const hdKhoa = await khoaOrderDangMo(ma, conn, nguoiDung);
+    // Order khách đặt online mà CHƯA có nhân viên nhận (ma_nhan_vien_phuc_vu rỗng) không được thanh toán: nhân viên phải vào Order online bấm "Phục vụ đơn này" trước,
+    // để đơn được gắn đúng người phục vụ (báo cáo doanh thu theo nhân viên dựa vào đó).
+    if (hdKhoa.nguon === 'online' && !hdKhoa.ma_nhan_vien_phuc_vu) {
+      throw loi.xungDot('ORDER_ONLINE_CHUA_NHAN', 'Đơn khách đặt online chưa có nhân viên nhận. Vào Order online, bấm "Phục vụ đơn này" rồi mới thanh toán');
+    }
 
     const dongs = await repo.layDongCuaHoaDon(ma, conn);
     const thanhTienDong = dongs.map(d => lamTronTien(d.so_luong * d.don_gia - d.giam_gia));
@@ -349,9 +365,9 @@ function thanhToan(ma, { phuong_thuc_thanh_toan }) {
 
 // POS-06: gắn khách thành viên vào order đang mở theo SĐT (đổi khách khi còn mở được). Đã thanh toán/hủy: 409.
 // Điểm chỉ được cộng lúc thanh toán cho khách đang gắn trên hóa đơn tại thời điểm đó.
-async function ganKhach(ma, { so_dien_thoai }) {
+async function ganKhach(ma, { so_dien_thoai }, nguoiDung) {
   return withTransaction(async conn => {
-    await khoaOrderDangMo(ma, conn);
+    await khoaOrderDangMo(ma, conn, nguoiDung);
     const kh = await khachHangService.layKhachTheoSdt(so_dien_thoai, conn);
     await repo.ganKhach(ma, kh.ma_khach_hang, conn);
     return { ma_khach_hang: kh.ma_khach_hang, ten_khach_hang: kh.ten_khach_hang, diem_tich_luy: kh.diem_tich_luy };
@@ -368,11 +384,32 @@ async function layHoaDonChiTiet(nguoiDung, ma) {
   return boSungUuDai(dinhDang(hoaDon));
 }
 
+// Web khách: đơn của CHÍNH khách đó (mới nhất trước), đủ dòng món + ưu đãi. Trả { rows, tong }.
+async function layDonCuaKhach(maKhach, bo_loc, phanTrang) {
+  const { ma, tong } = await repo.dsMaTheoKhach(maKhach, bo_loc, phanTrang);
+  const rows = [];
+  for (const m of ma) { const hd = await repo.layHoaDon(m); if (hd) rows.push(await boSungUuDai(dinhDang(hd))); }
+  return { rows, tong };
+}
+// Một đơn của khách; đơn của người khác hoặc không có đều báo 404 như nhau (không lộ đơn người khác có tồn tại hay không).
+async function layDonCuaKhachChiTiet(maKhach, ma) {
+  const hd = await repo.layHoaDon(ma);
+  if (!hd || hd.ma_khach_hang !== maKhach) throw loi.khongTimThay('Không tìm thấy đơn hàng');
+  return boSungUuDai(dinhDang(hd));
+}
+
 // Danh sách order khách đặt online cho màn hình nhân viên: kèm món, khách, voucher/ưu đãi. Cần quyền đăng nhập (A/Q/N).
 async function layOrderOnline() {
   const dsMa = await repo.dsMaOrderOnline();
   const hd = await Promise.all(dsMa.map(async ma => boSungUuDai(dinhDang(await repo.layHoaDon(ma)))));
   return hd.filter(Boolean);
+}
+
+// Order online đã có nhân viên NHẬN thì nhân viên khác không nhận được nữa (kể cả lúc đơn quay về "đang pha chế" vì thêm món): 409 ORDER_DA_PHUC_VU kèm tên người nhận.
+async function kiemTraNguoiNhan(hd, maNhanVien, conn) {
+  if (hd.nguon !== 'online' || !hd.ma_nhan_vien_phuc_vu || hd.ma_nhan_vien_phuc_vu === maNhanVien) return;
+  const [r] = await conn.query('SELECT ho_ten FROM NhanVien WHERE ma_nhan_vien = ?', [hd.ma_nhan_vien_phuc_vu]);
+  throw loi.xungDot('ORDER_DA_PHUC_VU', `Order này đã được ${r[0]?.ho_ten || 'nhân viên khác'} nhận, nhân viên khác không nhận được nữa`);
 }
 
 // Nút "Phục vụ đơn này": CHỈ order online đang pha chế. Hai nhân viên bấm cùng lúc: người sau nhận 409 ORDER_DA_PHUC_VU kèm tên người đã phục vụ.
@@ -384,15 +421,16 @@ function phucVuOrderOnline(nguoiDung, ma) {
       const [r] = hd.ma_nhan_vien_phuc_vu ? await conn.query('SELECT ho_ten FROM NhanVien WHERE ma_nhan_vien = ?', [hd.ma_nhan_vien_phuc_vu]) : [[]];
       throw loi.xungDot('ORDER_DA_PHUC_VU', `Order này đã được ${r[0]?.ho_ten || 'nhân viên khác'} phục vụ rồi`);
     }
+    await kiemTraNguoiNhan(hd, nguoiDung.ma_nhan_vien, conn);
     if ((await repo.danhDauPhucVu(ma, nguoiDung.ma_nhan_vien, conn)) !== 1) throw loi.xungDot('ORDER_DA_PHUC_VU', 'Order này đã được xử lý');
     return boSungUuDai(dinhDang(await repo.layHoaDon(ma, conn)), conn);
   });
 }
 
 // Gắn voucher cho order đang mở (nhân viên nhập mã). Hợp lệ theo tiền hàng sau giảm sản phẩm hiện tại; lúc thanh toán kiểm tra lại.
-function nhapVoucher(ma, { ma_code }) {
+function nhapVoucher(ma, { ma_code }, nguoiDung) {
   return withTransaction(async conn => {
-    const hd = await khoaOrderDangMo(ma, conn);
+    const hd = await khoaOrderDangMo(ma, conn, nguoiDung);
     const tienSauSp = lamTronTien((await repo.layDongCuaHoaDon(ma, conn)).reduce((s, d) => s + d.so_luong * d.don_gia - d.giam_gia, 0));
     const v = await uuDaiService.kiemTraVoucherTheoCode(ma_code, tienSauSp, hd.ma_khach_hang ?? null, conn);
     await repo.datVoucher(ma, v.ma, conn);
@@ -400,12 +438,12 @@ function nhapVoucher(ma, { ma_code }) {
   });
 }
 
-function boVoucher(ma) {
+function boVoucher(ma, nguoiDung) {
   return withTransaction(async conn => {
-    await khoaOrderDangMo(ma, conn);
+    await khoaOrderDangMo(ma, conn, nguoiDung);
     await repo.datVoucher(ma, null, conn);
     return boSungUuDai(dinhDang(await repo.layHoaDon(ma, conn)), conn);
   });
 }
 
-module.exports = { layOrderOnline, phucVuOrderOnline, nhapVoucher, boVoucher, xemTruocOrder, taoOrder, layDanhSach, themDong, suaDong, xoaDong, doiTrangThai, huy, thanhToan, ganKhach, layHoaDonChiTiet };
+module.exports = { layDonCuaKhach, layDonCuaKhachChiTiet, layOrderOnline, phucVuOrderOnline, nhapVoucher, boVoucher, xemTruocOrder, taoOrder, layDanhSach, themDong, suaDong, xoaDong, doiTrangThai, huy, thanhToan, ganKhach, layHoaDonChiTiet };

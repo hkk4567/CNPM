@@ -807,3 +807,106 @@ Yêu cầu: (a) Hóa đơn mặc định xem NĂM HIỆN HÀNH, có nút chọn 
 **Kiểm tra:** script mới `frontend/scripts/smoke-hover-panel.mjs` (API giả, nội dung dài ngắn rất khác nhau, có độ trễ giả để thấy "Đang tải…") rê qua 10 dòng × 2 vòng ở 1360×900 và 1 vòng ở 1360×700, đo chiều cao panel, chiều cao trang, vị trí + bề rộng bảng và panel, panel trống/sửa/xem nhanh cùng chiều cao, 800px không bị ép 720px, chế độ in không bị cắt. Trên bản gốc: 16 mục FAIL; sau khi sửa: 37/37 đạt (script chạy với thanh cuộn THẬT, vì Chromium headless mặc định ẩn thanh cuộn và che mất lỗi bên dưới). `smoke-ui` vẫn 151/151, `smoke-trang-an` 29/29, `npm test` frontend 52/52, build không lỗi, đã xem ảnh `anh-smoke/hover-panel-*.png`. Không chạy lại bộ test backend vì chỉ sửa frontend. Chạy lại: `cd frontend && npm run build && (npx vite preview --port 4173 &) && node scripts/smoke-hover-panel.mjs`.
 **Chưa kiểm được:** trình duyệt Safari/Firefox (chỉ đo bằng Chromium); thanh cuộn kiểu cổ điển của Windows (gutter có thể rộng hơn macOS); dữ liệu thật dài hơn dữ liệu giả.
 **Lỗi thanh cuộn kép (người dùng báo sau, panel sửa Khuyến mãi):** hiện 2 thanh cuộn chồng nhau (một trong panel, một ngoài). Nguyên nhân: panel sửa có `label.sr-only` là `position: absolute`; quy tắc `.hai-cot-32 .cot-phai .panel` ép panel `position: static` nên panel không phải khung chứa của label, `overflow` của panel không cắt được nó, label nằm ở độ sâu ~1772px làm `.cot-phai` cuộn theo (scrollHeight 1455 > 720). **Sửa:** `.hai-cot-32 .cot-phai .panel.panel-on-dinh { position: relative; top: auto }` (`top: auto` vì `.panel` nền có `top: 16px` cho sticky, nếu thiếu panel bị đẩy xuống 16px và lại sinh thanh cuộn ngoài). Script thêm mục "không có thanh cuộn kép" (cột phải không cuộn ngoài panel ở cả trạng thái trống, xem nhanh, sửa); đã thử đột biến: bỏ dòng sửa thì mục này FAIL, có dòng sửa thì đạt.
+
+
+## Yêu cầu mới (web khách) — kế hoạch 5 bước, làm từng bước, dừng duyệt sau mỗi bước
+Yêu cầu: trang sản phẩm có tìm kiếm nâng cao + lọc danh mục, trang xem đơn đặt hàng, trang chi tiết sản phẩm, cột mô tả sản phẩm.
+- Bước 1: cột `mo_ta` (CSDL + backend + form quản lý) — **XONG (mục dưới)**
+- Bước 2 (XONG): backend công khai: `GET /api/cong-khai/san-pham` (tìm nâng cao + lọc danh mục + sắp xếp + phân trang), `GET /san-pham/:ma`, `GET /don-hang` + `GET /don-hang/:ma` (đơn của khách đăng nhập)
+- Bước 3 (XONG): frontend: định tuyến trang khách (`/san-pham`, `/san-pham/:ma`, `/don-hang`) + trang Sản phẩm
+- Bước 4 (XONG): trang Chi tiết sản phẩm
+- Bước 5 (XONG): trang Đơn hàng của tôi
+
+## Bước 1 — Cột mô tả sản phẩm `SanPham.mo_ta` (đã làm, đã test)
+- CSDL: `VARCHAR(500) NULL` đặt sau `hinh_anh` (schema.sql). seed.sql: 8 món có mô tả; du-lieu-bo-sung.sql: 20 món có mô tả. **DB đã có dữ liệu**: chạy MỘT LẦN `database/migration-mo-ta-san-pham.sql` (thêm cột + điền mô tả mẫu cho 28 món, chỉ khi `mo_ta` đang NULL nên không đè nội dung đã nhập). DB dựng mới bằng `npm run db:init` thì không cần.
+- Backend (san-pham): repository (COT, INSERT, COT_SUA), schema zod `mo_ta`: chuỗi tối đa 500 ký tự, cắt khoảng trắng, rỗng/null = xóa (lưu NULL), không gửi khi sửa = giữ nguyên. Vì COT có mo_ta nên chi tiết, danh sách, menu nội bộ đều trả `mo_ta`.
+- Backend (cong-khai): `GET /api/cong-khai/menu` trả thêm `mo_ta` (null nếu chưa có).
+- Web quản lý (Sản phẩm): ô nhập Mô tả (đếm ký tự /500) trong panel thêm/sửa, cột "Mô tả" (cắt 2 dòng) trong bảng, mục Mô tả ở panel xem nhanh.
+- Chưa dùng `mo_ta` ở giao diện KHÁCH (hero/thẻ món): để Bước 3–4.
+- Test: `backend/tests/san-pham-mo-ta.test.js` (5 test). Backend 327/327 (MariaDB 10.11); frontend `vite build` ok, `npm test` 52/52. Migration: DB từ schema cũ + migration so với schema mới → `SHOW CREATE TABLE SanPham` giống hệt; chạy lần 2 báo trùng cột (đúng dự kiến).
+- Chưa kiểm: giao diện form bằng trình duyệt thật; XAMPP của bạn.
+
+
+## Bước 2–5 — Trang Sản phẩm (tìm nâng cao + lọc danh mục), Chi tiết sản phẩm, Đơn hàng của tôi (đã làm, đã test)
+Người dùng bảo làm hết các bước còn lại một mạch (thay cho quy ước dừng sau mỗi bước).
+**Backend (module cong-khai, không đổi schema):**
+- `GET /api/cong-khai/san-pham` (công khai): `tu_khoa` (không phân biệt hoa/thường, dấu, đ/d; tách từ, MỌI từ phải khớp ở tên, mô tả hoặc tên danh mục), `ma_danh_muc`, `gia_tu`/`gia_den` (theo GIÁ SAU KHUYẾN MÃI), `chi_con_hang`, `chi_giam_gia`, `sap_xep` = mac_dinh|ten_az|ten_za|gia_tang|gia_giam|giam_nhieu, `trang`, `moi_trang` (mặc định 12, tối đa 48). Trả data[] + `tong_so_ban_ghi`, `trang`, `moi_trang`, `danh_muc[]` (kèm số món) và `khoang_gia` {min,max}. Sai tham số: 400 (gia_tu > gia_den, sap_xep lạ, moi_trang > 48...).
+- `GET /api/cong-khai/san-pham/:ma` (công khai): chi tiết + `lien_quan[]` (tối đa 4 món cùng danh mục, món còn hàng xếp trước). Không có/ngừng bán: 404; mã không phải số: 400.
+- `GET /api/cong-khai/don-hang` và `/don-hang/:ma` (cần token KHÁCH): đơn của CHÍNH khách, mới nhất trước, lọc `trang_thai`, phân trang (mặc định 10, tối đa 30). Đơn của người khác trả 404 y như đơn không tồn tại. Chỉ trả phần khách cần (so_thu_tu, trạng thái, món, giảm giá từng loại, voucher, tong_phai_tra); không lộ tên nhân viên; nhãn `[Online] tên - SĐT |` do hệ thống thêm vào ghi chú dòng đầu được bỏ, giữ ghi chú thật.
+- Lọc/sắp xếp làm trong bộ nhớ trên kết quả `layMenu` (menu quán chỉ vài chục món và giá sau khuyến mãi phải tính theo giờ hiện tại). Nếu menu lên hàng nghìn món thì cần đưa xuống SQL.
+- hoa-don: thêm `repo.dsMaTheoKhach`, `service.layDonCuaKhach`, `service.layDonCuaKhachChiTiet` (cong-khai gọi qua service, đúng quy ước ranh giới module). Menu công khai thêm `ma_danh_muc`.
+- Test: `backend/tests/cong-khai-san-pham-don.test.js` (8 test). Đột biến (bỏ kiểm tra chủ đơn) -> 1 test fail; đã khôi phục.
+**Frontend (địa chỉ gốc `/`, thư mục `frontend/src/pages/cong-khai/`):**
+- `main.jsx` nạp `KhachApp.jsx` (BrowserRouter): `/` DatHang (trang chủ giữ nguyên), `/san-pham`, `/san-pham/:ma`, `/don-hang`. `/quan-ly/...` không đổi. Triển khai tĩnh vẫn cần SPA fallback cho `/san-pham/*`, `/don-hang` (như `/quan-ly/*`).
+- File mới: `KhachApp.jsx`, `KhachKhung.jsx` (đầu trang + đăng nhập + chân trang cho 3 trang mới), `SanPham.jsx`, `ChiTietSanPham.jsx`, `DonHang.jsx`, `chung.jsx` (định dạng tiền, ảnh, phân trang, thông báo), `gio.js` (giỏ chung qua sessionStorage `bw_gio`), `khach-trang.css`. Sửa `cong-khai.api.js` (timSanPham, layChiTietSanPham, layDonHang, layChiTietDon) và `DatHang.jsx`.
+- Trang Sản phẩm: bộ lọc nằm trên địa chỉ (`?q=&dm=&gia_tu=&gia_den=&con_hang=1&giam_gia=1&sx=&trang=`) nên F5/Quay lại/gửi link giữ nguyên; gõ tìm đợi 300ms; "Lọc nâng cao" gồm khoảng giá (+3 mức nhanh), còn hàng, đang giảm giá; có Xóa bộ lọc.
+- Chi tiết: ảnh, giá + giá gốc + mức giảm, mô tả, chọn số lượng, thêm vào giỏ, món cùng danh mục. Chưa đăng nhập bấm thêm giỏ thì hiện hộp thoại đăng nhập (như trang chủ).
+- Đơn hàng: lọc theo trạng thái, xem chi tiết từng đơn, tự làm mới 15 giây khi còn đơn "đang pha chế"; chưa đăng nhập hiện lời mời đăng nhập.
+- Trang chủ: thẻ món bấm vào được (sang chi tiết) và hiện mô tả; khối "Current Pick" dùng mô tả thật (chia tối đa 3 dòng, cắt "…"); thêm liên kết "Tìm kiếm nâng cao và xem tất cả sản phẩm" + "Đơn hàng của tôi" dưới menu và trong menu tên khách. Biểu tượng giỏ ở trang mới dẫn về `/?gio=1` để mở ngăn kéo giỏ ở trang chủ (giỏ vẫn chỉ có một ngăn kéo duy nhất, ở trang chủ).
+**Kết quả:** backend 335/335 (MariaDB 10.11); frontend `npm test` 52/52, `vite build` ok; Playwright 1280px và 390px (script tạm, không nằm trong project): 31/31 kiểm tra (tìm, đổi danh mục, lọc giá, sắp xếp, phân trang + nút Quay lại, thêm giỏ, mở giỏ, chi tiết, 404, đơn hàng, lọc trạng thái, không tràn ngang trên mobile), không lỗi console.
+**Chưa kiểm:** XAMPP/Safari/Firefox thật; phông Google (bị chặn trong sandbox nên ảnh chụp dùng phông thay thế); test tự động cho giao diện khách chưa nằm trong project (smoke-ui hiện chỉ phủ web quản lý).
+
+
+## Sửa 3 lỗi giao diện web khách (người dùng báo sau Bước 5)
+1. **Giỏ hàng nhảy về trang chủ:** biểu tượng giỏ (và liên kết "Xem giỏ hàng" ở Chi tiết) trước đây là `<Link to="/?gio=1">`. Nay mở ngăn kéo giỏ ngay tại trang đang xem. File mới `pages/cong-khai/GioHang.jsx` (ngăn kéo + voucher + xem trước tiền + gửi đơn, dùng lại lớp `.bw-drawer…` của `dat-hang.css`); `gio.js` thêm `doiSoLuong`, `xoaMon`, `lamTrongGio`; `KhachKhung.jsx` giữ state `moGio`, đưa `moGioHang` + `lanDat` qua outlet context (gửi đơn xong thì `DonHang.jsx` tải lại). Trang chủ (`DatHang.jsx`) vẫn dùng ngăn kéo riêng (có hiệu ứng bay vào giỏ), chưa gộp chung; `?gio=1` vẫn được trang chủ hỗ trợ.
+2. **Trang Đơn hàng, trạng thái trống:** chữ "Không có đơn nào ở trạng thái này." dính nút "Chọn món ngay". Thêm lớp `.kt-trong` (flex dọc, gap 22px) trong `khach-trang.css`.
+3. **Khoảng giá thiếu "Tất cả":** thêm mức nhanh `['Tất cả', '', '']` đầu `KHOANG_GIA` trong `SanPham.jsx` (xóa gia_tu/gia_den trên địa chỉ; sáng khi chưa lọc giá).
+Kiểm: `vite build` ok, `npm test` 0 fail; Playwright 1280px với API giả (script tạm, không nằm trong project): bấm giỏ ở /san-pham giữ nguyên địa chỉ và mở ngăn kéo 2 dòng, "Tất cả" xóa lọc giá, ảnh chụp trang Đơn hàng trống thấy chữ và nút tách nhau. **Chưa kiểm:** gửi đơn thật qua backend, mobile 390px.
+
+
+## Web khách: thêm "Sản phẩm" vào thanh điều hướng + Việt hóa chữ tiếng Anh
+- Thanh điều hướng trang chủ (`DatHang.jsx`, mảng `NAV`) nay có 6 mục: Trang chủ · Thực đơn · Sản phẩm (liên kết sang `/san-pham`, các mục còn lại cuộn trong trang) · Câu chuyện · Ưu đãi · Liên hệ. Tọa độ x chỉnh lại để vừa bố cục thiết kế; nút Đăng nhập/Đăng ký rộng hơn chút (`dat-hang.css`). Đầu trang các trang con (`KhachKhung.jsx`) đã có sẵn "Sản phẩm". Bản mobile của trang chủ vốn không có thanh điều hướng (chỉ logo, tìm kiếm, đăng nhập) nên không đổi; liên kết sang Sản phẩm nằm dưới phần thực đơn.
+- Việt hóa (giữ nguyên tên thương hiệu Brewvie): Home/Menu/Our story/Rewards/Contact, Login/Sign up, "Great moments." → "Khoảnh khắc tuyệt vời." (chữ hero giảm cỡ 41→30 để vừa), tagline, Current Pick → Món đang chọn, BUY NOW/SOLD OUT → MUA NGAY/HẾT HÀNG, SALE → GIẢM GIÁ, tiêu đề các mục, "Your order/Order sent" → "Đơn của bạn/Đã gửi đơn", chân trang, tiêu đề tab, mô tả 5 ly nổi bật mặc định.
+- Không đổi: tên món/danh mục lấy từ CSDL (Mocha, Cold Brew, Latte...) vì là dữ liệu của quán.
+- Kiểm: `vite build` ok, `npm test` 0 fail; Playwright 1280px và 390px (API giả): nav hiển thị đủ 6 mục không đè, bấm "Sản phẩm" sang `/san-pham`. Chưa kiểm Safari/Firefox.
+
+
+## Sửa: ảnh nhỏ trong giỏ hàng (ngăn kéo ở trang Sản phẩm / Chi tiết / Đơn hàng) bị trống
+Nguyên nhân: `GioHang.jsx` dùng `AnhSp` (khung `.kt-anh` cao 150px, ảnh lazy, kích thước theo %) nhét vào ô `.bw-line-pic` 56px nên ảnh bị cắt mất. Sửa: component `AnhNho` trong `GioHang.jsx` vẽ thẳng `<img>` (ảnh tải lên phủ kín ô, ảnh ly Brewvie nằm giữa, không có ảnh thì biểu tượng ly), giống ngăn kéo ở trang chủ. Kiểm bằng Playwright (API giả): 3 dạng ảnh đều hiện đúng.
+
+
+## Ca làm việc đã qua là lịch sử, không được xóa (NS-06)
+- Quy tắc: phân công (PhanCong) có `ngay_lam` < hôm nay (theo CURDATE() của CSDL) KHÔNG được gỡ: `DELETE /api/nhan-su/phan-cong` trả **409 `PHAN_CONG_DA_QUA`**. Hôm nay và tương lai gỡ như cũ; bản ghi không tồn tại vẫn 404 (kể cả ngày đã qua). Áp dụng cho cả admin và quản lý. Trước đây ngày đã qua gỡ được và có test khẳng định điều đó; test đó đã đổi.
+- Backend: `nhan-su.service.js` `goPhanCong` (so với `repo.homNay`), `nhan-su.repository.js` thêm `coPhanCong`. Test `nhan-su-lich.test.js`: test mới "ca của ngày đã qua là lịch sử" (admin + quản lý đều 409, bản ghi còn nguyên, 404 khi không có, hôm nay gỡ được) và tách riêng "validate query; quyền" dùng ngày tương lai.
+- Frontend: `LichTuan.jsx` ẩn nút × ở các ô của ngày đã qua (tên mờ nhẹ, tooltip "Ca đã qua (lịch sử), không thể xóa"). Lỗi 409 từ máy chủ (nếu có) vẫn hiện qua toast.
+- Việc khác vốn đã đúng: xóa ca (CaLamViec) bị chặn khi đã có phân công; nhân viên nghỉ việc chỉ bị gỡ lịch từ hôm nay trở đi.
+- Dữ liệu thử: `database/du-lieu-lich-su-ca.sql` (14 ngày × 3 ca trước hôm nay, 5 nhân viên xoay vòng, INSERT IGNORE).
+- **Chưa chạy được:** test backend và file SQL (sandbox không có MariaDB/MySQL; chỉ `node --check` cú pháp). Bạn chạy `cd backend && npm test` và import file SQL để xác nhận.
+
+
+## Đơn khách đặt online: phải có nhân viên nhận trước khi thanh toán
+Lỗi: ở tab Order thường, nhân viên bấm vào đơn khách đặt online (chưa ai nhận) vẫn mở chi tiết và thanh toán được, trong khi chưa có nhân viên nào phục vụ (đơn chưa được gắn người, báo cáo doanh thu theo nhân viên sai).
+Quy tắc: đơn `nguon = 'online'` còn `dang_pha_che` = "chưa có người nhận". Chỉ nhận qua nút "Phục vụ đơn này" ở tab Order online.
+- Mobile `order.tsx` (danh sách Order): bấm đơn online chưa nhận -> sang tab Order online với đơn đó đã chọn sẵn (chip ghi "Online · chờ nhận"). Đơn tại quầy và đơn online đã nhận mở chi tiết như cũ.
+- Mobile `order/[ma].tsx` (chi tiết): nếu vẫn vào được (mở thẳng/liên kết cũ) thì tự chuyển sang Order online, không hiện nút Thanh toán.
+- Mobile `online.tsx`: nhận param `chon` (+ `t` để lần sau vẫn chọn lại), chọn sẵn đơn, hiện hướng dẫn nhận đơn; đơn chưa nhận thì không có liên kết "Xem chi tiết / thanh toán" (chỉ có sau khi đã nhận). `api/hoa-don.ts`: thêm `chuaCoNguoiNhan()`, `OrderTom` có `nguon`, `ma_nhan_vien_phuc_vu`.
+- Backend (chặn thật, không chỉ giao diện): `thanhToan` trả **409 `ORDER_ONLINE_CHUA_NHAN`** cho đơn online chưa nhận; danh sách `GET /hoa-don` trả thêm `nguon`, `ma_nhan_vien_phuc_vu`. Đơn quầy thanh toán như cũ.
+- (Đã sửa ở mục dưới: thêm món cho đơn online đã nhận không còn bị coi là "chờ nhận" lại.)
+- Test mới: `backend/tests/hoa-don-online.test.js` (2 test: chặn thanh toán rồi nhận thì thanh toán được; đơn quầy vẫn thanh toán thẳng) và `mobile/scripts/smoke-order-chuyen-online.mjs` (8 kiểm).
+- Đã kiểm: eslint mobile sạch; `tsc` chỉ còn lỗi cũ ở `(tabs)/_layout.tsx`; smoke giao diện mới 8/8, `smoke-order-online` 10/10, `smoke-thanh-toan` 14/14, `smoke-web` 30/30 (có lúc rớt 1 kiểm do timeout/reload, chạy lại thì đạt). **Chưa chạy được:** test backend (không có MySQL ở máy mình, chỉ `node --check`), bạn chạy `cd backend && npm test`.
+
+
+## Thêm món cho đơn online đã nhận: không đổi nhân viên
+Lỗi: đơn online đã có nhân viên nhận, khi thêm món thì đơn quay về "đang pha chế" và bị XÓA người nhận/giờ nhận, nên phải nhận lại và có thể đổi sang người khác (HoaDon.ma_nhan_vien đổi theo, ảnh hưởng báo cáo doanh thu theo nhân viên).
+Sửa:
+- `hoa-don.repository.js` `doiTrangThai`: quay về đang pha chế thì order ONLINE giữ `ma_nhan_vien_phuc_vu` + `thoi_gian_phuc_vu` (order tại quầy vẫn xóa như cũ). `danhDauPhucVu`: người nhận/giờ nhận chỉ ghi lần đầu (COALESCE), người khác bấm phục vụ lại chỉ đổi trạng thái; `ma_nhan_vien` chỉ gắn lần đầu. Chú ý thứ tự cột trong SET (MySQL gán trái sang phải) đã ghi chú trong code.
+- "Chưa có người nhận" nay = online và `ma_nhan_vien_phuc_vu` rỗng (không còn dựa vào trạng thái): `thanhToan` (409 `ORDER_ONLINE_CHUA_NHAN`) và mobile `chuaCoNguoiNhan()`. Đơn đã nhận + đang làm thêm món vẫn mở chi tiết và thanh toán bình thường.
+- Mobile `online.tsx`: thẻ đơn hiện tên người đã nhận cả khi đang làm thêm món; thanh dưới chỉ dặn "nhận đơn trước" với đơn chưa ai nhận.
+- Test: `hoa-don-online.test.js` sửa test cũ (trước đây khẳng định xóa dấu phục vụ) và thêm test "đã nhận rồi thêm món: không đổi nhân viên, thanh toán được". Chưa chạy được test backend (không có MySQL); chạy `cd backend && npm test`.
+
+### Nhân viên khác không nhận được đơn đã có người nhận
+`hoa-don.service.js` `kiemTraNguoiNhan`: đơn online đã có `ma_nhan_vien_phuc_vu` thì người KHÁC bấm "Phục vụ đơn này" hoặc đổi trạng thái sang da_phuc_vu đều nhận **409 `ORDER_DA_PHUC_VU`** kèm tên người nhận (kể cả khi đơn quay về đang pha chế vì thêm món); người đã nhận bấm lại thì được. Chỉ chặn việc NHẬN đơn; sửa/thêm món/thanh toán/hủy không đổi quy tắc. Mobile `online.tsx`: đơn do người khác nhận hiện "Đã do <tên> nhận", không có nút nhận. Test: `hoa-don-online.test.js` (cập nhật), `smoke-order-chuyen-online.mjs` (9 kiểm).
+
+### Sửa tiếp (đã nhận thì CHỈ người nhận được xử lý đơn)
+Lỗi sót: lần trước chỉ chặn việc NHẬN đơn, nên acc 1 nhận xong, acc 2 vẫn thêm món/thanh toán được. Nay chặn mọi thao tác sửa:
+- `hoa-don.service.js`: `kiemTraNguoiPhuTrach` + tham số `nguoiDung` trong `khoaOrderDangMo`, truyền từ controller cho thêm/sửa/xóa món, đổi trạng thái (kể cả hủy, đã phục vụ), thanh toán, gắn khách, nhập/bỏ voucher. Đơn online đã có `ma_nhan_vien_phuc_vu` mà người gọi khác -> **409 `ORDER_DO_NGUOI_KHAC_PHU_TRACH`** kèm tên người phụ trách. Áp dụng cho MỌI quyền, kể cả quản lý và admin (muốn cho quản lý/admin xử lý thay thì thêm điều kiện quyền trong `kiemTraNguoiPhuTrach`). Đơn tại quầy và đơn online chưa ai nhận: không đổi.
+- Mobile `order/[ma].tsx`: đơn do người khác nhận thì chỉ xem (ẩn Thanh toán/Thêm món/Hủy/sửa dòng), có thông báo người phụ trách.
+- Test: `hoa-don-online.test.js` thêm test "đã nhận: người khác bị chặn 8 thao tác (quản lý, admin), người nhận làm được"; các test cũ sửa cho đúng người (người nhận mới thêm món/thanh toán). Chưa chạy được (không có MySQL): `cd backend && npm test`.
+- Quan sát: đơn online chưa ai nhận vẫn bị sửa/hủy được (chỉ thanh toán bị chặn); nếu muốn chặn luôn thì nói mình.
+
+
+## Khách ghi chú từng món khi gọi món online
+- Web khách: mỗi dòng trong giỏ (ngăn kéo ở trang chủ `DatHang.jsx` và ở các trang con `GioHang.jsx`) có ô "Ghi chú (ít đường…)", tối đa 100 ký tự, mỗi món một ghi chú. Ghi chú lưu cùng giỏ trong sessionStorage `bw_gio_ghichu` (`gio.js`: `docGhiChu`, `datGhiChu`; tự bỏ khi món rời giỏ hoặc đặt xong) và gửi kèm `items[].ghi_chu` khi bấm "Gửi đơn" (món không ghi chú thì không gửi trường này). Xem trước tiền không gửi ghi chú.
+- Backend không cần đổi: `POST /cong-khai/dat-hang` đã nhận `ghi_chu` từng dòng (đã có test `cong-khai-san-pham-don.test.js`); trang "Đơn hàng của tôi" đã hiện "Ghi chú: ...".
+- Mobile nhân viên (`online.tsx`): thẻ đơn online hiện ghi chú của khách; bỏ nhãn hệ thống "[Online] tên - SĐT |" ở dòng đầu cho gọn (tên + SĐT đã nằm trên thẻ). Chi tiết order vẫn hiện nguyên ghi chú.
+- Kiểm: Playwright (API giả) ở trang con và trang chủ: gõ ghi chú rồi Gửi đơn, body gửi lên đúng `ghi_chu` của từng món.

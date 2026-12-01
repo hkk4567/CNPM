@@ -1,4 +1,4 @@
-// NS-07 lịch tuần dạng lưới (hàng = ca, cột = 7 ngày), NS-05 xếp lịch (nút + trong ô hoặc nút "Xếp lịch"), NS-06 gỡ phân công (nút × trên tên).
+// NS-07 lịch tuần dạng lưới (hàng = ca, cột = 7 ngày), NS-05 xếp lịch (nút + trong ô hoặc nút "Xếp lịch"), NS-06 gỡ phân công (nút × trên tên; ngày đã qua là lịch sử nên không có nút ×).
 import { useMemo, useState } from 'react';
 import { useNguon } from '../../hooks/useApi.js';
 import { useDong } from '../../hooks/useBangNho.js';
@@ -79,9 +79,9 @@ export default function LichTuan() {
                     <td key={n} className={n === hom ? 'hom-nay' : undefined}>
                       <div className="o-lich">
                         {(o.get(`${n}|${c.ma_ca}`) ?? []).map(p => (
-                          <span key={p.ma_nhan_vien} className="the-nv">
+                          <span key={p.ma_nhan_vien} className="the-nv" title={n < hom ? 'Ca đã qua (lịch sử), không thể xóa' : undefined} style={n < hom ? { opacity: .75 } : undefined}>
                             {p.ho_ten}
-                            <button type="button" aria-label={`Gỡ ${p.ho_ten} khỏi ${c.ten_ca} ngày ${ngayNganGon(n)}`} onClick={() => setGo({ ma_nhan_vien: p.ma_nhan_vien, ma_ca: c.ma_ca, ngay_lam: n, ho_ten: p.ho_ten, ten_ca: c.ten_ca })}>×</button>
+                            {n >= hom && <button type="button" aria-label={`Gỡ ${p.ho_ten} khỏi ${c.ten_ca} ngày ${ngayNganGon(n)}`} onClick={() => setGo({ ma_nhan_vien: p.ma_nhan_vien, ma_ca: c.ma_ca, ngay_lam: n, ho_ten: p.ho_ten, ten_ca: c.ten_ca })}>×</button>}
                           </span>
                         ))}
                         {n >= hom && <button type="button" className="them-lich" aria-label={`Xếp người vào ${c.ten_ca} ngày ${ngayNganGon(n)}`} onClick={() => setXep({ ma_ca: c.ma_ca, ngay: n })}>+</button>}

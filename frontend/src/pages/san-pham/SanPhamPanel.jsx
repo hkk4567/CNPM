@@ -8,8 +8,9 @@ import { urlAnh } from '../../api/http.js';
 import { loiTheoTruong, thongBaoLoi } from '../../utils/loi.js';
 
 const tuSanPham = sp => (sp
-  ? { ten: sp.ten_san_pham, danhMuc: String(sp.ma_danh_muc), gia: String(Number(sp.gia_ban)), trangThai: sp.trang_thai }
-  : { ten: '', danhMuc: '', gia: '', trangThai: 'con_ban' });
+  ? { ten: sp.ten_san_pham, danhMuc: String(sp.ma_danh_muc), gia: String(Number(sp.gia_ban)), trangThai: sp.trang_thai, moTa: sp.mo_ta ?? '' }
+  : { ten: '', danhMuc: '', gia: '', trangThai: 'con_ban', moTa: '' });
+const MO_TA_TOI_DA = 500;
 
 function kiemTra(f) {
   const l = {};
@@ -18,6 +19,7 @@ function kiemTra(f) {
   if (!f.danhMuc) l.ma_danh_muc = 'Chọn danh mục';
   if (f.gia === '' || Number.isNaN(Number(f.gia))) l.gia_ban = 'Nhập giá bán';
   else if (Number(f.gia) < 0) l.gia_ban = 'Giá bán không được âm';
+  if (f.moTa.trim().length > MO_TA_TOI_DA) l.mo_ta = `Mô tả tối đa ${MO_TA_TOI_DA} ký tự`;
   return l;
 }
 
@@ -36,7 +38,7 @@ export default function SanPhamPanel({ sanPham, danhMuc, nguyenLieu, onDaLuu, on
 
   // Dữ liệu đã lưu đổi (sau khi lưu / tải lại) thì nạp lại form
   useEffect(() => { setF(tuSanPham(sanPham)); setLoi({}); setLoiChung(''); },
-    [sanPham?.ma_san_pham, sanPham?.ten_san_pham, sanPham?.ma_danh_muc, sanPham?.gia_ban, sanPham?.trang_thai]);
+    [sanPham?.ma_san_pham, sanPham?.ten_san_pham, sanPham?.ma_danh_muc, sanPham?.gia_ban, sanPham?.trang_thai, sanPham?.mo_ta]);
 
   const dat = k => e => setF(x => ({ ...x, [k]: e.target.value }));
 
@@ -70,7 +72,7 @@ export default function SanPhamPanel({ sanPham, danhMuc, nguyenLieu, onDaLuu, on
     setLoi(l); setLoiChung('');
     if (Object.keys(l).length) return;
     setBan(true);
-    const body = { ma_danh_muc: Number(du.danhMuc), ten_san_pham: du.ten.trim(), gia_ban: Number(du.gia), trang_thai: du.trangThai };
+    const body = { ma_danh_muc: Number(du.danhMuc), ten_san_pham: du.ten.trim(), gia_ban: Number(du.gia), trang_thai: du.trangThai, mo_ta: du.moTa.trim() || null };
     try {
       const kq = them ? await taoSanPham(body) : await suaSanPham(sanPham.ma_san_pham, body);
       thongBao(them ? 'Đã thêm sản phẩm' : 'Đã lưu thay đổi');
@@ -123,6 +125,13 @@ export default function SanPhamPanel({ sanPham, danhMuc, nguyenLieu, onDaLuu, on
           </select>
         ))}
         {truong('gia_ban', 'Giá bán (đồng)', <input {...thuocTinh('gia_ban')} className="o-nhap" type="number" min="0" step="500" inputMode="numeric" value={f.gia} onChange={dat('gia')} />)}
+        {truong('mo_ta', 'Mô tả', (
+          <>
+            <textarea {...thuocTinh('mo_ta')} className="o-nhap" rows={4} maxLength={MO_TA_TOI_DA + 50} value={f.moTa} onChange={dat('moTa')}
+                      placeholder="Mô tả ngắn hiển thị ở trang khách (không bắt buộc)" style={{ resize: 'vertical', height: 'auto', minHeight: 88, padding: '10px 14px', font: 'inherit' }} />
+            <span className="goi-y" aria-live="polite">{f.moTa.trim().length}/{MO_TA_TOI_DA} ký tự</span>
+          </>
+        ))}
         <div className="truong">
           <span className="nhan">Ảnh sản phẩm</span>
           <div className="sp-anh">

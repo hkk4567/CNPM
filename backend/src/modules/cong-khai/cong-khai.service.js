@@ -24,15 +24,100 @@ async function layMenu() {
   const ds = await sanPhamService.layMenu({});
   return ds.map(s => ({
     ma_san_pham: s.ma_san_pham,
+    ma_danh_muc: s.ma_danh_muc,
     ten_san_pham: s.ten_san_pham,
     ten_danh_muc: s.ten_danh_muc,
     hinh_anh: s.hinh_anh || null,
+    mo_ta: s.mo_ta || null,
     gia_ban: Number(s.gia_ban),
     gia_sau_giam: Number(s.gia_sau_giam),
     co_giam_gia: Number(s.gia_sau_giam) < Number(s.gia_ban),
     con_hang: s.du_nguyen_lieu,
   }));
 }
+
+// ---------- trang Sản phẩm: tìm nâng cao + lọc + sắp xếp + phân trang ----------
+// Menu cửa hàng nhỏ (vài chục món) và giá sau khuyến mãi phải tính theo giờ hiện tại, nên lọc/sắp xếp trong bộ nhớ trên kết quả layMenu.
+// Chuẩn hóa tìm kiếm giống backend/utils/tim-kiem: không phân biệt hoa/thường, dấu và đ/d.
+const chuanHoa = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase();
+const SO_SANH = {
+  mac_dinh: null,
+  ten_az: (a, b) => a.ten_san_pham.localeCompare(b.ten_san_pham, 'vi'),
+  ten_za: (a, b) => b.ten_san_pham.localeCompare(a.ten_san_pham, 'vi'),
+  gia_tang: (a, b) => a.gia_sau_giam - b.gia_sau_giam,
+  gia_giam: (a, b) => b.gia_sau_giam - a.gia_sau_giam,
+  giam_nhieu: (a, b) => (b.gia_ban - b.gia_sau_giam) - (a.gia_ban - a.gia_sau_giam),
+};
+
+// Từ khóa tách theo khoảng trắng: MỌI từ phải xuất hiện (ở tên, mô tả hoặc tên danh mục) -> "ca phe sua" khớp "Cà phê sữa".
+function khopTuKhoa(sp, tuKhoa) {
+  const tu = chuanHoa(tuKhoa).split(/\s+/).filter(Boolean);
+  if (!tu.length) return true;
+  const kho = chuanHoa(`${sp.ten_san_pham} ${sp.mo_ta || ''} ${sp.ten_danh_muc}`);
+  return tu.every(t => kho.includes(t));
+}
+
+async function timSanPham(q) {
+  const tatCa = await layMenu();
+  const dem = new Map();
+  for (const s of tatCa) dem.set(s.ma_danh_muc, { ma_danh_muc: s.ma_danh_muc, ten_danh_muc: s.ten_danh_muc, so_san_pham: (dem.get(s.ma_danh_muc)?.so_san_pham || 0) + 1 });
+  const danhMuc = [...dem.values()].sort((a, b) => a.ten_danh_muc.localeCompare(b.ten_danh_muc, 'vi'));
+  const gia = tatCa.map(s => s.gia_sau_giam);
+  const khoangGia = { min: gia.length ? Math.min(...gia) : 0, max: gia.length ? Math.max(...gia) : 0 };
+
+  let ds = tatCa.filter(s => (!q.ma_danh_muc || s.ma_danh_muc === q.ma_danh_muc)
+    && (q.gia_tu === undefined || s.gia_sau_giam >= q.gia_tu)
+    && (q.gia_den === undefined || s.gia_sau_giam <= q.gia_den)
+    && (!q.chi_con_hang || s.con_hang)
+    && (!q.chi_giam_gia || s.co_giam_gia)
+    && khopTuKhoa(s, q.tu_khoa));
+  const sx = SO_SANH[q.sap_xep || 'mac_dinh'];
+  if (sx) ds = [...ds].sort(sx);
+  const moi = q.moi_trang || 12;
+  const trang = q.trang || 1;
+  return { rows: ds.slice((trang - 1) * moi, trang * moi), tong: ds.length, phan_trang: { trang, moi_trang: moi }, danh_muc: danhMuc, khoang_gia: khoangGia };
+}
+
+async function chiTietSanPham(ma) {
+  const tatCa = await layMenu();
+  const sp = tatCa.find(s => s.ma_san_pham === ma);
+  if (!sp) throw loi.khongTimThay('Không tìm thấy sản phẩm hoặc sản phẩm đã ngừng bán');
+  const lienQuan = tatCa.filter(s => s.ma_danh_muc === sp.ma_danh_muc && s.ma_san_pham !== ma)
+    .sort((a, b) => Number(b.con_hang) - Number(a.con_hang)).slice(0, 4);
+  return { ...sp, lien_quan: lienQuan };
+}
+
+// ---------- đơn hàng của khách ----------
+// Chỉ trả phần khách cần xem (không lộ tên nhân viên, mã nội bộ). ghi_chu dòng đầu có nhãn "[Online] tên - SĐT | " do hệ thống thêm: bỏ nhãn, giữ ghi chú thật.
+const boNhan = g => (g ? g.replace(/^\[Online\][^|]*(\|\s*)?/, '').trim() || null : null);
+function trichDon(hd) {
+  const u = hd.uu_dai;
+  return {
+    ma_hoa_don: hd.ma_hoa_don,
+    so_thu_tu: hd.so_thu_tu,
+    thoi_gian_tao: hd.thoi_gian_tao,
+    trang_thai: hd.trang_thai,
+    nguon: hd.nguon,
+    phuong_thuc_thanh_toan: hd.phuong_thuc_thanh_toan,
+    so_mon: hd.chi_tiet.reduce((t, c) => t + c.so_luong, 0),
+    tong_tien_hang: Number(hd.tong_tien_hang),
+    giam_san_pham: Number(hd.tong_giam_gia),
+    giam_hoa_don: u ? Number(u.khuyen_mai_hoa_don?.so_tien || 0) : 0,
+    giam_voucher: u ? Number(u.voucher?.so_tien || 0) : 0,
+    voucher_ma: u?.voucher?.ma_code || null,
+    khuyen_mai_hoa_don: u?.khuyen_mai_hoa_don?.ten || null,
+    tong_phai_tra: u && u.tong_phai_tra != null ? Number(u.tong_phai_tra) : Number(hd.tong_tien_tam_tinh),
+    chi_tiet: hd.chi_tiet.map(c => ({
+      ma_san_pham: c.ma_san_pham, ten_san_pham: c.ten_san_pham, so_luong: c.so_luong,
+      don_gia: Number(c.don_gia), giam_gia: Number(c.giam_gia), thanh_tien: Number(c.thanh_tien), ghi_chu: boNhan(c.ghi_chu),
+    })),
+  };
+}
+async function danhSachDon(khach, q, phanTrang) {
+  const { rows, tong } = await hoaDonService.layDonCuaKhach(khach.ma_khach_hang, { trang_thai: q.trang_thai }, phanTrang);
+  return { rows: rows.map(trichDon), tong };
+}
+async function chiTietDon(khach, ma) { return trichDon(await hoaDonService.layDonCuaKhachChiTiet(khach.ma_khach_hang, ma)); }
 
 // ---------- tài khoản khách ----------
 const trichKhach = k => ({ ma_khach_hang: k.ma_khach_hang, ten_khach_hang: k.ten_khach_hang, so_dien_thoai: k.so_dien_thoai, diem_tich_luy: k.diem_tich_luy });
@@ -147,4 +232,4 @@ async function datHang(khach, { items, ma_code }) {
   };
 }
 
-module.exports = { layMenu, dangKy, dangNhap, xacThucKhach, doiMatKhau, xemTruoc, datHang };
+module.exports = { timSanPham, chiTietSanPham, danhSachDon, chiTietDon, layMenu, dangKy, dangNhap, xacThucKhach, doiMatKhau, xemTruoc, datHang };

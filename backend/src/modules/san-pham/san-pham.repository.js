@@ -33,7 +33,7 @@ async function demSanPhamTrongDanhMuc(ma, conn = pool) {
 
 // ---------- Sản phẩm ----------
 // hinh_anh trả về là ĐƯỜNG DẪN dùng được ngay (/uploads/san-pham/<file>) hoặc NULL
-const COT = `sp.ma_san_pham, sp.ma_danh_muc, dm.ten_danh_muc, sp.ten_san_pham, sp.gia_ban, sp.trang_thai,
+const COT = `sp.ma_san_pham, sp.ma_danh_muc, dm.ten_danh_muc, sp.ten_san_pham, sp.gia_ban, sp.trang_thai, sp.mo_ta,
   CASE WHEN sp.hinh_anh IS NULL THEN NULL ELSE CONCAT('/uploads/san-pham/', sp.hinh_anh) END AS hinh_anh`;
 const TU = 'FROM SanPham sp JOIN DanhMuc dm ON dm.ma_danh_muc = sp.ma_danh_muc';
 
@@ -89,11 +89,11 @@ async function khoaSanPhamCoTen(ma, conn) {
 }
 async function taoSanPham(d, conn = pool) {
   const [r] = await conn.query(
-    'INSERT INTO SanPham (ma_danh_muc, ten_san_pham, gia_ban, trang_thai) VALUES (?, ?, ?, ?)',
-    [d.ma_danh_muc, d.ten_san_pham, d.gia_ban, d.trang_thai || 'con_ban']);
+    'INSERT INTO SanPham (ma_danh_muc, ten_san_pham, gia_ban, trang_thai, mo_ta) VALUES (?, ?, ?, ?, ?)',
+    [d.ma_danh_muc, d.ten_san_pham, d.gia_ban, d.trang_thai || 'con_ban', d.mo_ta ?? null]);
   return r.insertId;
 }
-const COT_SUA = ['ma_danh_muc', 'ten_san_pham', 'gia_ban', 'trang_thai'];
+const COT_SUA = ['ma_danh_muc', 'ten_san_pham', 'gia_ban', 'trang_thai', 'mo_ta'];
 async function suaSanPham(ma, d, conn = pool) {
   const cot = COT_SUA.filter(c => d[c] !== undefined);
   await conn.query(`UPDATE SanPham SET ${cot.map(c => `${c} = ?`).join(', ')} WHERE ma_san_pham = ?`, [...cot.map(c => d[c]), ma]);

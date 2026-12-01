@@ -48,6 +48,9 @@ export default function SanPham() {
     { khoa: 'hinh_anh', tieuDe: 'Ảnh', hienThi: d => (
       d.hinh_anh ? <img className="sp-thumb" src={urlAnh(d.hinh_anh)} alt="" loading="lazy" /> : <span className="sp-thumb sp-thumb-trong" aria-label="Chưa có ảnh">–</span>
     ) },
+    { khoa: 'mo_ta', tieuDe: 'Mô tả', hienThi: d => (
+      d.mo_ta ? <span className="sp-mota" title={d.mo_ta}>{d.mo_ta}</span> : <span className="goi-y">Chưa có</span>
+    ) },
     { khoa: 'gia_ban', tieuDe: 'Giá bán', canPhai: true, hienThi: d => tien(d.gia_ban) },
     { khoa: 'km', tieuDe: 'Khuyến mãi', hienThi: d => {
       const m = thongTinMenu.get(d.ma_san_pham);

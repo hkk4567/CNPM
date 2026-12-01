@@ -4,7 +4,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Sty
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTai } from '../../hooks/useTai';
-import { danhSachOrder, TEN_TRANG_THAI, type OrderTom, type TrangThai } from '../../api/hoa-don';
+import { chuaCoNguoiNhan, danhSachOrder, TEN_TRANG_THAI, type OrderTom, type TrangThai } from '../../api/hoa-don';
 import { Banner, Chip, Chu } from '../../components/ui';
 import { gioTuIso, tien } from '../../utils/tien';
 import { bo, mau } from '../../theme';
@@ -42,10 +42,12 @@ export default function DanhSachOrder() {
           refreshControl={<RefreshControl refreshing={dangLamMoi} onRefresh={lamMoi} colors={[mau.teal]} />}
           ListEmptyComponent={<Chu style={{ color: mau.muted, textAlign: 'center', marginTop: 30 }}>Chưa có order nào</Chu>}
           renderItem={({ item: o }) => (
-            <Pressable accessibilityRole="button" accessibilityLabel={`Order ${o.so_thu_tu}`} onPress={() => router.push(`/order/${o.ma_hoa_don}`)} style={s.the}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Order ${o.so_thu_tu}`} onPress={() => (chuaCoNguoiNhan(o)
+                ? router.push({ pathname: '/online', params: { chon: String(o.ma_hoa_don), t: String(Date.now()) } })   // đơn online chưa có người nhận: sang Order online để nhận đơn
+                : router.push(`/order/${o.ma_hoa_don}`))} style={s.the}>
               <View style={s.hang}>
                 <Chu kieu="tieuMuc">#{o.so_thu_tu}</Chu>
-                <Chip nhan={TEN_TRANG_THAI[o.trang_thai]} loai={loaiChip(o.trang_thai)} />
+                <Chip nhan={chuaCoNguoiNhan(o) ? 'Online · chờ nhận' : TEN_TRANG_THAI[o.trang_thai]} loai={loaiChip(o.trang_thai)} />
                 <Chu kieu="nho" style={{ marginLeft: 'auto' }}>{gioTuIso(o.thoi_gian_tao)}</Chu>
               </View>
               <View style={s.hang}>

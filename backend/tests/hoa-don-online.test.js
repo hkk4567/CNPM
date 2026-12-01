@@ -137,6 +137,62 @@ test('lỗi: order quầy -> 409 KHONG_PHAI_ORDER_ONLINE; không có -> 404; ch�
   assert.ok(!(await dsOnline()).some(x => x.ma_hoa_don === ma), 'order đã hủy không hiện ở danh sách');
 });
 
+test('đơn online chưa có người nhận KHÔNG thanh toán được (409 ORDER_ONLINE_CHUA_NHAN); phục vụ xong mới thanh toán được; danh sách order có nguon', async () => {
+  const ma = await datOnline();
+  const tt = (t = tk.nhanvien) => request(app).post(`/api/hoa-don/${ma}/thanh-toan`).set(nv(t)).send({ phuong_thuc_thanh_toan: 'tien_mat' });
+  const ds = await request(app).get('/api/hoa-don').set(nv(tk.quanly)).query({ moi_trang: 200 });
+  const dong = ds.body.data.find(x => x.ma_hoa_don === ma);
+  assert.equal(dong.nguon, 'online'); assert.equal(dong.ma_nhan_vien_phuc_vu, null);
+  const loiTT = await tt();
+  assert.equal(loiTT.status, 409, JSON.stringify(loiTT.body)); assert.equal(loiTT.body.loi, 'ORDER_ONLINE_CHUA_NHAN');
+  assert.equal((await pool.query('SELECT trang_thai FROM HoaDon WHERE ma_hoa_don = ?', [ma]))[0][0].trang_thai, 'dang_pha_che');
+  assert.equal((await phucVu(ma, tk.quanly)).status, 200);
+  const ok = await tt(tk.quanly);   // chỉ người đã nhận (quản lý) thanh toán được
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.equal(ok.body.data.hoa_don.trang_thai, 'da_thanh_toan');
+});
+
+test('đơn tại quầy vẫn thanh toán thẳng như cũ (không cần bước phục vụ)', async () => {
+  const q = await request(app).post('/api/hoa-don').set(nv(tk.nhanvien)).send({ items: [{ ma_san_pham: sp, so_luong: 1 }] });
+  assert.equal(q.status, 201);
+  const r = await request(app).post(`/api/hoa-don/${q.body.data.ma_hoa_don}/thanh-toan`).set(nv(tk.nhanvien)).send({ phuong_thuc_thanh_toan: 'tien_mat' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+});
+
+test('đơn online ĐÃ NHẬN: người khác (nhân viên/quản lý/admin) KHÔNG thêm/sửa/xóa món, gắn khách, voucher, thanh toán, hủy được; người nhận làm được', async () => {
+  const ma = await datOnline();
+  assert.equal((await phucVu(ma, tk.nhanvien)).status, 200);      // nhân viên nhận đơn
+  const dongId = (await pool.query('SELECT ma_chi_tiet FROM ChiTietHoaDon WHERE ma_hoa_don = ? LIMIT 1', [ma]))[0][0].ma_chi_tiet;
+  const bi = async (t, ten) => {
+    const goi = [
+      ['post', `/api/hoa-don/${ma}/dong`, { ma_san_pham: sp, so_luong: 1 }],
+      ['patch', `/api/hoa-don/${ma}/dong/${dongId}`, { so_luong: 3 }],
+      ['delete', `/api/hoa-don/${ma}/dong/${dongId}`, null],
+      ['post', `/api/hoa-don/${ma}/khach-hang`, { so_dien_thoai: SDT[0] }],
+      ['post', `/api/hoa-don/${ma}/voucher`, { ma_code: 'KHONGCO' }],
+      ['delete', `/api/hoa-don/${ma}/voucher`, null],
+      ['post', `/api/hoa-don/${ma}/thanh-toan`, { phuong_thuc_thanh_toan: 'tien_mat' }],
+      ['post', `/api/hoa-don/${ma}/huy`, {}],
+    ];
+    for (const [m, url, body] of goi) {
+      const r = await request(app)[m](url).set(nv(t)).send(body ?? undefined);
+      assert.equal(r.status, 409, `${ten} ${m} ${url}: ${JSON.stringify(r.body)}`);
+      assert.equal(r.body.loi, 'ORDER_DO_NGUOI_KHAC_PHU_TRACH', `${ten} ${m} ${url}`);
+    }
+  };
+  await bi(tk.quanly, 'quản lý'); await bi(tk.admin, 'admin');
+  const [[sau]] = await pool.query('SELECT trang_thai, ma_nhan_vien_phuc_vu AS n FROM HoaDon WHERE ma_hoa_don = ?', [ma]);
+  assert.equal(sau.trang_thai, 'da_phuc_vu'); assert.equal(sau.n, await maNv('nhanvien'));
+  assert.equal((await pool.query('SELECT so_luong FROM ChiTietHoaDon WHERE ma_chi_tiet = ?', [dongId]))[0][0].so_luong, 2, 'món không bị người khác sửa');
+  // người đã nhận làm được: thêm món, rồi thanh toán
+  assert.equal((await request(app).post(`/api/hoa-don/${ma}/dong`).set(nv(tk.nhanvien)).send({ ma_san_pham: sp, so_luong: 1 })).status, 201);
+  const tt = await request(app).post(`/api/hoa-don/${ma}/thanh-toan`).set(nv(tk.nhanvien)).send({ phuong_thuc_thanh_toan: 'tien_mat' });
+  assert.equal(tt.status, 200, JSON.stringify(tt.body));
+  // đơn tại quầy: ai cũng sửa được như cũ
+  const q = (await request(app).post('/api/hoa-don').set(nv(tk.nhanvien)).send({ items: [{ ma_san_pham: sp, so_luong: 1 }] })).body.data.ma_hoa_don;
+  assert.equal((await request(app).post(`/api/hoa-don/${q}/dong`).set(nv(tk.quanly)).send({ ma_san_pham: sp, so_luong: 1 })).status, 201);
+});
+
 test('token KHÁCH không dùng được các API nhân viên (danh sách online, phục vụ)', async () => {
   const ma = await datOnline();
   assert.equal((await request(app).get('/api/hoa-don/online').set(nv(khach))).status, 401);
@@ -144,14 +200,36 @@ test('token KHÁCH không dùng được các API nhân viên (danh sách online
   assert.equal((await pool.query('SELECT trang_thai FROM HoaDon WHERE ma_hoa_don = ?', [ma]))[0][0].trang_thai, 'dang_pha_che');
 });
 
-test('đổi trạng thái thủ công sang da_phuc_vu cũng ghi người phục vụ; gọi thêm ly thì quay về pha chế và xóa dấu phục vụ', async () => {
+test('đổi trạng thái thủ công sang da_phuc_vu cũng ghi người phục vụ; gọi thêm ly thì quay về pha chế nhưng GIỮ nhân viên đã nhận (không đổi người)', async () => {
   const ma = await datOnline();
   const p = await request(app).patch(`/api/hoa-don/${ma}/trang-thai`).set(nv(tk.quanly)).send({ trang_thai_moi: 'da_phuc_vu' });
   assert.equal(p.status, 200);
   assert.equal(p.body.data.ma_nhan_vien_phuc_vu, await maNv('quanly'));
-  const them = await request(app).post(`/api/hoa-don/${ma}/dong`).set(nv(tk.nhanvien)).send({ ma_san_pham: sp, so_luong: 1 });
+  const them = await request(app).post(`/api/hoa-don/${ma}/dong`).set(nv(tk.quanly)).send({ ma_san_pham: sp, so_luong: 1 });
   assert.equal(them.status, 201);
   const [[h]] = await pool.query('SELECT trang_thai, ma_nhan_vien_phuc_vu AS n, thoi_gian_phuc_vu AS t FROM HoaDon WHERE ma_hoa_don = ?', [ma]);
-  assert.equal(h.trang_thai, 'dang_pha_che'); assert.equal(h.n, null); assert.equal(h.t, null);
-  assert.equal((await phucVu(ma)).status, 200);   // phục vụ lại được
+  const truoc = h;
+  assert.equal(h.trang_thai, 'dang_pha_che'); assert.equal(h.n, await maNv('quanly')); assert.ok(h.t, 'giờ nhận được giữ');
+  assert.equal((await pool.query('SELECT ma_nhan_vien AS n FROM HoaDon WHERE ma_hoa_don = ?', [ma]))[0][0].n, await maNv('quanly'));
+  // người KHÁC không nhận được nữa (cả nút Phục vụ lẫn đổi trạng thái); người đã nhận bấm lại thì được
+  const khac = await phucVu(ma, tk.nhanvien);
+  assert.equal(khac.status, 409); assert.equal(khac.body.loi, 'ORDER_DA_PHUC_VU');
+  const khac2 = await request(app).patch(`/api/hoa-don/${ma}/trang-thai`).set(nv(tk.nhanvien)).send({ trang_thai_moi: 'da_phuc_vu' });
+  assert.equal(khac2.status, 409); assert.equal(khac2.body.loi, 'ORDER_DO_NGUOI_KHAC_PHU_TRACH');
+  assert.equal((await pool.query('SELECT trang_thai FROM HoaDon WHERE ma_hoa_don = ?', [ma]))[0][0].trang_thai, 'dang_pha_che');
+  assert.equal((await phucVu(ma, tk.quanly)).status, 200);
+  const [[sau]] = await pool.query('SELECT trang_thai, ma_nhan_vien AS nv, ma_nhan_vien_phuc_vu AS n, thoi_gian_phuc_vu AS t FROM HoaDon WHERE ma_hoa_don = ?', [ma]);
+  assert.equal(sau.trang_thai, 'da_phuc_vu'); assert.equal(sau.n, await maNv('quanly')); assert.equal(sau.nv, await maNv('quanly')); assert.deepEqual(sau.t, truoc.t);
+});
+
+test('đơn online đã nhận rồi thêm món: không đổi nhân viên và vẫn thanh toán được ngay (không bị coi là chưa nhận)', async () => {
+  const ma = await datOnline();
+  assert.equal((await phucVu(ma, tk.quanly)).status, 200);
+  const them = await request(app).post(`/api/hoa-don/${ma}/dong`).set(nv(tk.quanly)).send({ ma_san_pham: sp, so_luong: 1 });
+  assert.equal(them.status, 201);
+  assert.equal(them.body.data.trang_thai, 'dang_pha_che');
+  assert.equal(them.body.data.ma_nhan_vien_phuc_vu, await maNv('quanly'));
+  assert.equal(them.body.data.ma_nhan_vien, await maNv('quanly'), 'đơn vẫn gắn với người đã nhận');
+  const tt = await request(app).post(`/api/hoa-don/${ma}/thanh-toan`).set(nv(tk.quanly)).send({ phuong_thuc_thanh_toan: 'tien_mat' });
+  assert.equal(tt.status, 200, JSON.stringify(tt.body));
 });

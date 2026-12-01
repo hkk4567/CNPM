@@ -2,11 +2,12 @@
 // Tự làm mới mỗi 15 giây khi đang mở màn này để thấy đơn mới / đơn đã có người phục vụ.
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTai } from '../../hooks/useTai';
-import { orderOnline, phucVuOrder, type Order } from '../../api/hoa-don';
+import { usePhien } from '../../context/Phien';
+import { chuaCoNguoiNhan, orderOnline, phucVuOrder, type Order } from '../../api/hoa-don';
 import { thongBaoLoi } from '../../api/http';
 import { Banner, Chip, Chu, Nut } from '../../components/ui';
 import { gioTuIso, tien } from '../../utils/tien';
@@ -15,17 +16,28 @@ import { bo, mau } from '../../theme';
 type Loc = 'cho' | 'xong';
 const LOC: { ma: Loc; ten: string }[] = [{ ma: 'cho', ten: 'Chờ phục vụ' }, { ma: 'xong', ten: 'Đã phục vụ hôm nay' }];
 const TAI_LAI_MS = 15000;
+// Hệ thống gắn nhãn "[Online] tên - SĐT | " vào ghi chú dòng đầu; thẻ đơn đã có tên + SĐT khách nên chỉ hiện phần khách ghi
+const ghiChuKhach = (g: string | null) => (g ?? '').replace(/^\[Online\] .*? - 0\d{9}( \| )?/, '').trim();
 const phaiTra = (o: Order) => o.uu_dai?.tong_phai_tra ?? o.tong_tien_tam_tinh;
 
 export default function OrderOnline() {
   const router = useRouter();
   const kv = useSafeAreaInsets();
+  const { nguoiDung } = usePhien();
   const [loc, setLoc] = useState<Loc>('cho');
   const [chon, setChon] = useState<number | null>(null);
   const [dangPhucVu, setDangPhucVu] = useState(false);
   const [loiPv, setLoiPv] = useState<string | null>(null);
   const [vuaXong, setVuaXong] = useState<string | null>(null);
   const { duLieu, dangTai, dangLamMoi, loi, taiLai, lamMoi, taiNgam } = useTai(() => orderOnline(), 'online');
+  // Từ màn Order (hoặc chi tiết) bấm vào một đơn online chưa có người nhận -> tới đây với đơn đó đã được chọn sẵn; nhân viên bấm "Phục vụ đơn này" để nhận
+  const { chon: chonTruoc, t: lanChuyen } = useLocalSearchParams<{ chon?: string; t?: string }>();
+  const [huongDan, setHuongDan] = useState<number | null>(null);
+  const [khoaDaNhan, setKhoaDaNhan] = useState('');
+  const khoaChuyen = `${chonTruoc ?? ''}|${lanChuyen ?? ''}`;
+  if (chonTruoc && Number.isFinite(Number(chonTruoc)) && khoaChuyen !== khoaDaNhan) {   // điều chỉnh state ngay lúc render khi có yêu cầu chọn đơn mới (không cần effect)
+    setKhoaDaNhan(khoaChuyen); setLoc('cho'); setChon(Number(chonTruoc)); setHuongDan(Number(chonTruoc)); setLoiPv(null); setVuaXong(null);
+  }
 
   // Tải lại khi quay về màn + định kỳ khi màn đang được xem
   const [dangXem, setDangXem] = useState(false);
@@ -41,6 +53,8 @@ export default function OrderOnline() {
   const ds = tatCa.filter((o) => (loc === 'cho' ? o.trang_thai === 'dang_pha_che' : o.trang_thai === 'da_phuc_vu'));
   const dangChon = tatCa.find((o) => o.ma_hoa_don === chon) ?? null;
   const choPhucVu = dangChon?.trang_thai === 'dang_pha_che';
+  const nguoiKhacNhan = !!dangChon?.ma_nhan_vien_phuc_vu && dangChon.ma_nhan_vien_phuc_vu !== nguoiDung?.ma_nhan_vien;   // người khác đã nhận: không nhận được nữa
+  const chuaNhan = !!dangChon && chuaCoNguoiNhan(dangChon);   // chưa ai nhận (khác với đã nhận nhưng đang làm thêm món)
 
   async function phucVu() {
     if (!dangChon) return;
@@ -76,6 +90,8 @@ export default function OrderOnline() {
         {loi ? <Banner taiLai={taiLai}>{loi}</Banner> : null}
         {loiPv ? <Banner loai="canhBao">{loiPv}</Banner> : null}
         {vuaXong ? <Banner loai="ok">{vuaXong}</Banner> : null}
+        {huongDan !== null && dangChon?.ma_hoa_don === huongDan && chuaNhan
+          ? <Banner loai="canhBao">Đơn #{dangChon.so_thu_tu} do khách đặt online, chưa có nhân viên nhận. Bấm “Phục vụ đơn này” để nhận đơn, sau đó mới thanh toán được.</Banner> : null}
       </View>
       {dangTai && !duLieu ? <ActivityIndicator color={mau.teal} style={{ marginTop: 40 }} /> : null}
       {duLieu && !loi && (
@@ -98,12 +114,12 @@ export default function OrderOnline() {
                 <Chu kieu="nhan">{o.ten_khach_hang ?? 'Khách'}{o.so_dien_thoai_khach ? ` · ${o.so_dien_thoai_khach}` : ''}</Chu>
                 <View style={{ gap: 2 }}>
                   {o.chi_tiet.map((d) => (
-                    <Chu key={d.ma_chi_tiet} kieu="than">{d.so_luong} × {d.ten_san_pham}{d.ghi_chu ? ` (${d.ghi_chu})` : ''}</Chu>
+                    <Chu key={d.ma_chi_tiet} kieu="than">{d.so_luong} × {d.ten_san_pham}{ghiChuKhach(d.ghi_chu) ? ` (${ghiChuKhach(d.ghi_chu)})` : ''}</Chu>
                   ))}
                 </View>
                 {o.uu_dai?.voucher ? <Chu kieu="nho" style={{ color: mau.okChu }}>Voucher {o.uu_dai.voucher.ma_code} −{tien(o.uu_dai.voucher.so_tien)}</Chu> : null}
                 <View style={s.hang}>
-                  {!cho && o.ten_nhan_vien_phuc_vu
+                  {o.ten_nhan_vien_phuc_vu
                     ? <Chu kieu="nho" style={{ flex: 1 }}>{o.ten_nhan_vien_phuc_vu}{o.thoi_gian_phuc_vu ? ` · ${gioTuIso(o.thoi_gian_phuc_vu)}` : ''}</Chu>
                     : <View style={{ flex: 1 }} />}
                   <Chu kieu="tieuMuc">{tien(phaiTra(o))}</Chu>
@@ -116,9 +132,13 @@ export default function OrderOnline() {
         <View style={[s.thanh, { paddingBottom: 12 }]}>
           <View style={{ flex: 1 }}>
             <Chu kieu="nhan">Order #{dangChon.so_thu_tu} · {tien(phaiTra(dangChon))}</Chu>
-            <Pressable accessibilityRole="link" onPress={() => router.push(`/order/${dangChon.ma_hoa_don}`)}><Chu kieu="nho" style={{ color: mau.teal }}>Xem chi tiết / thanh toán</Chu></Pressable>
+            {chuaNhan
+              ? <Chu kieu="nho" style={{ color: mau.muted }}>Nhận đơn trước, rồi mới thanh toán được</Chu>
+              : <Pressable accessibilityRole="link" onPress={() => router.push(`/order/${dangChon.ma_hoa_don}`)}><Chu kieu="nho" style={{ color: mau.teal }}>Xem chi tiết / thanh toán</Chu></Pressable>}
           </View>
-          {choPhucVu
+          {choPhucVu && nguoiKhacNhan
+            ? <Chu kieu="nho" style={{ color: mau.muted, maxWidth: 170, textAlign: 'right' }}>Đã do {dangChon?.ten_nhan_vien_phuc_vu ?? 'nhân viên khác'} nhận</Chu>
+            : choPhucVu
             ? <Nut nhan="Phục vụ đơn này" onPress={phucVu} dangXuLy={dangPhucVu} style={{ minWidth: 170 }} />
             : <Nut nhan="Xem chi tiết" kieu="vien" onPress={() => router.push(`/order/${dangChon.ma_hoa_don}`)} style={{ minWidth: 150 }} />}
         </View>

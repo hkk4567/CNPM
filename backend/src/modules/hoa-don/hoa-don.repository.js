@@ -105,6 +105,7 @@ async function danhSach({ ngay, tu_ngay, den_ngay, trang_thai, ma_nhan_vien, toa
   const [rows] = await conn.query(
     `SELECT hd.ma_hoa_don, hd.so_thu_tu, hd.thoi_gian_tao, hd.trang_thai, hd.phuong_thuc_thanh_toan,
             hd.ma_khach_hang, kh.ten_khach_hang, hd.ma_nhan_vien, nv.ho_ten AS ten_nhan_vien,
+            hd.nguon, hd.ma_nhan_vien_phuc_vu,
             COALESCE(t.so_mon, 0) AS so_mon,
             IF(hd.trang_thai = 'da_thanh_toan', hd.tong_tien, COALESCE(t.tam_tinh, 0)) AS tong_tien
      FROM HoaDon hd
@@ -164,9 +165,11 @@ async function ganKhach(ma, maKhach, conn = pool) {
   await conn.query('UPDATE HoaDon SET ma_khach_hang = ? WHERE ma_hoa_don = ?', [maKhach, ma]);
 }
 
-// Quay về đang pha chế (gọi thêm ly) thì xóa dấu "đã phục vụ" để lần phục vụ sau ghi lại đúng người/giờ.
+// Quay về đang pha chế (gọi thêm ly): order TẠI QUẦY xóa dấu "đã phục vụ" để lần phục vụ sau ghi lại đúng người/giờ.
+// Order ONLINE thì GIỮ NGUYÊN nhân viên đã nhận (và giờ nhận): thêm món không làm đổi nhân viên, cũng không bắt nhận đơn lại.
 async function doiTrangThai(ma, trangThai, conn = pool) {
-  const xoaDau = trangThai === 'dang_pha_che' ? ', ma_nhan_vien_phuc_vu = NULL, thoi_gian_phuc_vu = NULL' : '';
+  const xoaDau = trangThai === 'dang_pha_che'
+    ? ", ma_nhan_vien_phuc_vu = IF(nguon = 'online', ma_nhan_vien_phuc_vu, NULL), thoi_gian_phuc_vu = IF(nguon = 'online', thoi_gian_phuc_vu, NULL)" : '';
   await conn.query(`UPDATE HoaDon SET trang_thai = ?${xoaDau} WHERE ma_hoa_don = ?`, [trangThai, ma]);
 }
 
@@ -174,15 +177,31 @@ async function doiTrangThai(ma, trangThai, conn = pool) {
 // nên hóa đơn/báo cáo doanh thu theo nhân viên (BC-06) tính cho người này. Order tại quầy giữ nguyên người tạo.
 // "Phục vụ": chỉ đổi khi order còn đang pha chế (điều kiện nằm TRONG câu UPDATE: hai người bấm cùng lúc thì chỉ một người thành công).
 // Trả số dòng đổi được (1 = thành công, 0 = đã có người phục vụ/đã đóng).
+// Order online ĐÃ có người nhận (vừa thêm món nên quay về đang pha chế): bấm phục vụ lại chỉ đổi trạng thái, người nhận và giờ nhận giữ nguyên.
+// Thứ tự cột trong SET quan trọng: MySQL gán từ trái sang phải nên các cột cần đọc giá trị CŨ của ma_nhan_vien_phuc_vu phải đứng trước nó.
 async function danhDauPhucVu(ma, maNhanVien, conn = pool) {
   const [r] = await conn.query(
-    `UPDATE HoaDon SET trang_thai = 'da_phuc_vu', ma_nhan_vien_phuc_vu = ?, thoi_gian_phuc_vu = NOW(),
-            ma_nhan_vien = IF(nguon = 'online' AND ? IS NOT NULL, ?, ma_nhan_vien)
+    `UPDATE HoaDon SET trang_thai = 'da_phuc_vu',
+            ma_nhan_vien = IF(nguon = 'online' AND ma_nhan_vien_phuc_vu IS NULL AND ? IS NOT NULL, ?, ma_nhan_vien),
+            thoi_gian_phuc_vu = IF(ma_nhan_vien_phuc_vu IS NULL, NOW(), thoi_gian_phuc_vu),
+            ma_nhan_vien_phuc_vu = COALESCE(ma_nhan_vien_phuc_vu, ?)
      WHERE ma_hoa_don = ? AND trang_thai = 'dang_pha_che'`, [maNhanVien, maNhanVien, maNhanVien, ma]);
   return r.affectedRows;
 }
 
 // Order khách đặt online: mọi đơn ĐANG CHỜ (không giới hạn ngày, đơn cũ không bị bỏ sót) + đơn đã phục vụ HÔM NAY; cũ nhất trước.
+// Đơn của MỘT khách (trang "Đơn hàng của tôi"): mới nhất trước. Chỉ trả mã + tổng số; chi tiết lấy bằng layHoaDon.
+async function dsMaTheoKhach(maKhach, { trang_thai } = {}, { limit, offset }, conn = pool) {
+  const dk = ['ma_khach_hang = ?'];
+  const tham = [maKhach];
+  if (trang_thai) { dk.push('trang_thai = ?'); tham.push(trang_thai); }
+  const where = dk.join(' AND ');
+  const [rows] = await conn.query(
+    `SELECT ma_hoa_don FROM HoaDon WHERE ${where} ORDER BY thoi_gian_tao DESC, ma_hoa_don DESC LIMIT ? OFFSET ?`, [...tham, limit, offset]);
+  const [dem] = await conn.query(`SELECT COUNT(*) AS n FROM HoaDon WHERE ${where}`, tham);
+  return { ma: rows.map(r => r.ma_hoa_don), tong: dem[0].n };
+}
+
 async function dsMaOrderOnline(conn = pool) {
   const [rows] = await conn.query(
     `SELECT ma_hoa_don FROM HoaDon
@@ -255,5 +274,5 @@ module.exports = {
   datVoucher, demDonMoGiuVoucher, datGiamGiaHoaDon,
   chotThanhToan, laHoaDonHomNay,
   homNay, soThuTuTiepTheo, taoHoaDon, themChiTiet, layHoaDon, danhSach,
-  themKhuyenMaiDong, tongGiamMoiLy, khoaHoaDon, layDongCuaHoaDon, timDong, suaDong, xoaDong, doiTrangThai, ganKhach, danhDauPhucVu, dsMaOrderOnline,
+  themKhuyenMaiDong, tongGiamMoiLy, khoaHoaDon, layDongCuaHoaDon, timDong, suaDong, xoaDong, doiTrangThai, ganKhach, danhDauPhucVu, dsMaOrderOnline, dsMaTheoKhach,
 };

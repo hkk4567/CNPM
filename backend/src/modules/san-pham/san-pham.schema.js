@@ -19,9 +19,15 @@ const thongTinSanPham = {
   gia_ban: z.number({ error: 'gia_ban phải là số' }).min(0, 'gia_ban không được âm').max(100000000, 'gia_ban quá lớn'),
 };
 
-const taoSanPham = z.object({ ...thongTinSanPham, trang_thai: trangThai.optional() });
+// mo_ta: tối đa 500 ký tự; chuỗi rỗng/chỉ khoảng trắng hoặc null = xóa mô tả (lưu NULL). Không gửi = giữ nguyên (khi sửa).
+const moTa = z.preprocess(
+  v => (typeof v === 'string' ? (v.trim() === '' ? null : v.trim()) : v),
+  z.string({ error: 'mo_ta phải là chuỗi' }).max(500, 'mo_ta tối đa 500 ký tự').nullable(),
+);
 
-const suaSanPham = z.object({ ...thongTinSanPham, trang_thai: trangThai }).partial()
+const taoSanPham = z.object({ ...thongTinSanPham, trang_thai: trangThai.optional(), mo_ta: moTa.optional() });
+
+const suaSanPham = z.object({ ...thongTinSanPham, trang_thai: trangThai, mo_ta: moTa }).partial()
   .refine(o => Object.keys(o).length > 0, { error: 'Cần ít nhất một trường để sửa' });
 
 const phanTrang = {

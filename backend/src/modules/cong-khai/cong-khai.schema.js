@@ -31,4 +31,28 @@ const maCodeTuyChon = z.preprocess(v => (typeof v === 'string' && v.trim() === '
 const datHang = z.object({ items, ma_code: maCodeTuyChon });
 const xemTruoc = z.object({ items, ma_code: maCodeTuyChon });
 
-module.exports = { dangKy, dangNhap, doiMatKhau, datHang, xemTruoc };
+// ---------- trang Sản phẩm / Chi tiết / Đơn hàng ----------
+const soDuong = (ten, toiDa) => z.coerce.number({ error: `${ten} phải là số` }).int(`${ten} phải là số nguyên`).min(0, `${ten} không được âm`).max(toiDa, `${ten} quá lớn`);
+const co = z.enum(['1', '0', 'true', 'false'], { error: 'Giá trị phải là 1 hoặc 0' }).transform(v => v === '1' || v === 'true');
+const SAP_XEP = ['mac_dinh', 'ten_az', 'ten_za', 'gia_tang', 'gia_giam', 'giam_nhieu'];
+
+const danhSachSanPham = z.object({
+  tu_khoa: z.string().trim().max(100, 'tu_khoa tối đa 100 ký tự').optional(),
+  ma_danh_muc: z.coerce.number({ error: 'ma_danh_muc phải là số' }).int().positive().optional(),
+  gia_tu: soDuong('gia_tu', 100000000).optional(),
+  gia_den: soDuong('gia_den', 100000000).optional(),
+  chi_con_hang: co.optional(),
+  chi_giam_gia: co.optional(),
+  sap_xep: z.enum(SAP_XEP, { error: `sap_xep phải là một trong: ${SAP_XEP.join(', ')}` }).optional(),
+  trang: z.coerce.number().int().min(1).optional(),
+  moi_trang: z.coerce.number().int().min(1).max(48, 'moi_trang tối đa 48').optional(),
+}).refine(o => o.gia_tu === undefined || o.gia_den === undefined || o.gia_tu <= o.gia_den, { error: 'gia_tu không được lớn hơn gia_den', path: ['gia_tu'] });
+
+const maSanPham = z.object({ ma: z.coerce.number({ error: 'mã phải là số' }).int().positive() });
+const danhSachDon = z.object({
+  trang_thai: z.enum(['dang_pha_che', 'da_phuc_vu', 'da_thanh_toan', 'huy'], { error: 'trang_thai không hợp lệ' }).optional(),
+  trang: z.coerce.number().int().min(1).optional(),
+  moi_trang: z.coerce.number().int().min(1).max(30, 'moi_trang tối đa 30').optional(),
+});
+
+module.exports = { dangKy, dangNhap, doiMatKhau, datHang, xemTruoc, danhSachSanPham, maSanPham, danhSachDon };

@@ -16,6 +16,10 @@ const gioiHanDatHang = taoGioiHan(Number(process.env.CONG_KHAI_TOI_DA_DAT_HANG) 
 const gioiHanDangNhap = taoGioiHan(Number(process.env.CONG_KHAI_TOI_DA_DANG_NHAP) || 20, MUOI_PHUT, 'Bạn thử đăng nhập/đăng ký/đổi mật khẩu quá nhiều lần, vui lòng thử lại sau ít phút.');
 
 router.get('/menu', controller.menu);                                                                           // công khai: ai cũng xem được
+router.get('/san-pham', validate({ query: schema.danhSachSanPham }), controller.danhSachSanPham);              // công khai: tìm nâng cao + lọc danh mục + phân trang
+router.get('/san-pham/:ma', validate({ params: schema.maSanPham }), controller.chiTietSanPham);                  // công khai: chi tiết + món cùng danh mục
+router.get('/don-hang', xacThucKhach, validate({ query: schema.danhSachDon }), controller.danhSachDon);          // đơn của khách đang đăng nhập
+router.get('/don-hang/:ma', xacThucKhach, validate({ params: schema.maSanPham }), controller.chiTietDon);        // một đơn của chính khách (đơn người khác = 404)
 router.post('/dang-ky', gioiHanDangNhap, validate({ body: schema.dangKy }), controller.dangKy);
 router.post('/dang-nhap', gioiHanDangNhap, validate({ body: schema.dangNhap }), controller.dangNhap);
 router.get('/toi', xacThucKhach, controller.toi);

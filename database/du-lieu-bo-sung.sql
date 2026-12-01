@@ -26,29 +26,29 @@ FROM (
 ) x
 WHERE NOT EXISTS (SELECT 1 FROM DanhMuc d WHERE d.ten_danh_muc = x.ten_danh_muc);
 
-INSERT INTO SanPham (ma_danh_muc, ten_san_pham, gia_ban, trang_thai)
-SELECT d.ma_danh_muc, x.ten_san_pham, x.gia_ban, 'con_ban'
+INSERT INTO SanPham (ma_danh_muc, ten_san_pham, gia_ban, trang_thai, mo_ta)
+SELECT d.ma_danh_muc, x.ten_san_pham, x.gia_ban, 'con_ban', x.mo_ta
 FROM (
-  SELECT 'Cà phê đặc biệt' AS ten_danh_muc, 'Americano' AS ten_san_pham, 30000 AS gia_ban UNION ALL
-  SELECT 'Cà phê đặc biệt', 'Latte', 39000 UNION ALL
-  SELECT 'Cà phê đặc biệt', 'Cappuccino', 39000 UNION ALL
-  SELECT 'Cà phê đặc biệt', 'Cà phê muối', 35000 UNION ALL
-  SELECT 'Cà phê đặc biệt', 'Cold Brew', 38000 UNION ALL
-  SELECT 'Trà', 'Matcha Latte', 42000 UNION ALL
-  SELECT 'Trà trái cây', 'Trà vải', 38000 UNION ALL
-  SELECT 'Trà trái cây', 'Trà chanh mật ong', 32000 UNION ALL
-  SELECT 'Trà trái cây', 'Trà dâu tây', 39000 UNION ALL
-  SELECT 'Trà trái cây', 'Trà nhiệt đới', 42000 UNION ALL
-  SELECT 'Đá xay', 'Matcha đá xay', 49000 UNION ALL
-  SELECT 'Đá xay', 'Chocolate đá xay', 48000 UNION ALL
-  SELECT 'Đá xay', 'Cà phê đá xay', 45000 UNION ALL
-  SELECT 'Nước ép', 'Nước cam tươi', 39000 UNION ALL
-  SELECT 'Nước ép', 'Nước ép ổi', 38000 UNION ALL
-  SELECT 'Nước ép', 'Nước ép dưa hấu', 35000 UNION ALL
-  SELECT 'Đồ ăn nhẹ', 'Cheesecake', 45000 UNION ALL
-  SELECT 'Đồ ăn nhẹ', 'Cookie chocolate', 22000 UNION ALL
-  SELECT 'Đồ ăn nhẹ', 'Muffin việt quất', 28000 UNION ALL
-  SELECT 'Đồ ăn nhẹ', 'Bánh mì bơ tỏi', 29000
+  SELECT 'Cà phê đặc biệt' AS ten_danh_muc, 'Americano' AS ten_san_pham, 30000 AS gia_ban, 'Espresso pha loãng với nước nóng, vị cà phê rõ, sạch và ít đắng gắt.' AS mo_ta UNION ALL
+  SELECT 'Cà phê đặc biệt', 'Latte', 39000, 'Espresso mượt hòa cùng sữa nóng đánh bông, vị béo nhẹ và hậu ngọt.' UNION ALL
+  SELECT 'Cà phê đặc biệt', 'Cappuccino', 39000, 'Espresso, sữa nóng và lớp bọt sữa dày mịn, rắc bột cacao.' UNION ALL
+  SELECT 'Cà phê đặc biệt', 'Cà phê muối', 35000, 'Cà phê sữa phủ lớp kem muối mặn nhẹ, cân bằng vị đắng và béo.' UNION ALL
+  SELECT 'Cà phê đặc biệt', 'Cold Brew', 38000, 'Cà phê ủ lạnh nhiều giờ, vị êm, ít chua, uống cùng đá.' UNION ALL
+  SELECT 'Trà', 'Matcha Latte', 42000, 'Bột matcha Nhật pha cùng sữa tươi, vị trà xanh thơm và béo dịu.' UNION ALL
+  SELECT 'Trà trái cây', 'Trà vải', 38000, 'Trà hoa hồng cùng vải thiều ngọt thanh, thơm mát.' UNION ALL
+  SELECT 'Trà trái cây', 'Trà chanh mật ong', 32000, 'Trà chanh tươi cùng mật ong, chua ngọt cân bằng, giải khát.' UNION ALL
+  SELECT 'Trà trái cây', 'Trà dâu tây', 39000, 'Trà trái cây với dâu tây tươi, vị chua ngọt tươi mát.' UNION ALL
+  SELECT 'Trà trái cây', 'Trà nhiệt đới', 42000, 'Trà kết hợp dứa, cam và xoài, hương vị trái cây nhiệt đới.' UNION ALL
+  SELECT 'Đá xay', 'Matcha đá xay', 49000, 'Matcha xay cùng đá và sữa, phủ kem tươi, mát lạnh.' UNION ALL
+  SELECT 'Đá xay', 'Chocolate đá xay', 48000, 'Chocolate đậm vị xay đá mịn, phủ kem tươi và sốt chocolate.' UNION ALL
+  SELECT 'Đá xay', 'Cà phê đá xay', 45000, 'Cà phê xay cùng đá và sữa, vị đậm, lạnh sảng khoái.' UNION ALL
+  SELECT 'Nước ép', 'Nước cam tươi', 39000, 'Cam vắt tươi nguyên chất, ít đường, giàu vitamin C.' UNION ALL
+  SELECT 'Nước ép', 'Nước ép ổi', 38000, 'Ổi chín xay lấy nước, thơm, ngọt dịu, uống lạnh.' UNION ALL
+  SELECT 'Nước ép', 'Nước ép dưa hấu', 35000, 'Dưa hấu tươi ép nguyên chất, ngọt mát giải nhiệt.' UNION ALL
+  SELECT 'Đồ ăn nhẹ', 'Cheesecake', 45000, 'Bánh phô mai nướng mềm mịn, đế bánh quy bơ thơm.' UNION ALL
+  SELECT 'Đồ ăn nhẹ', 'Cookie chocolate', 22000, 'Bánh quy nướng giòn ngoài, mềm trong, nhiều chocolate chip.' UNION ALL
+  SELECT 'Đồ ăn nhẹ', 'Muffin việt quất', 28000, 'Bánh muffin xốp mềm với việt quất, hợp ăn sáng.' UNION ALL
+  SELECT 'Đồ ăn nhẹ', 'Bánh mì bơ tỏi', 29000, 'Bánh mì nướng bơ tỏi giòn thơm, ăn nóng.'
 ) x
 JOIN DanhMuc d ON d.ten_danh_muc = x.ten_danh_muc
 WHERE NOT EXISTS (SELECT 1 FROM SanPham s WHERE s.ten_san_pham = x.ten_san_pham);

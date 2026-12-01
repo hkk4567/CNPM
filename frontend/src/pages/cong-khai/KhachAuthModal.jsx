@@ -1,5 +1,5 @@
 // Hộp thoại đăng nhập / đăng ký / đổi mật khẩu của khách (trang chủ). Token khách lưu bởi cong-khai.api.js.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { dangKy, dangNhap, doiMatKhau, tokenKhach } from '../../api/cong-khai.api.js';
 
 const TIEU_DE = { 'dang-nhap': 'Đăng nhập', 'dang-ky': 'Tạo tài khoản', 'doi-mat-khau': 'Đổi mật khẩu' };
@@ -9,6 +9,11 @@ export default function KhachAuthModal({ cheDo, loiNhac, onDoiCheDo, onDong, onT
   const [loi, setLoi] = useState('');
   const [thongBao, setThongBao] = useState('');
   const [dang, setDang] = useState(false);
+  useEffect(() => {
+    const phim = e => { if (e.key === 'Escape') onDong(); };
+    window.addEventListener('keydown', phim);
+    return () => window.removeEventListener('keydown', phim);
+  }, [onDong]);
   const set = k => e => setF({ ...f, [k]: e.target.value });
   const chiTiet = er => (er.ma === 'DU_LIEU_SAI' && Array.isArray(er.chiTiet) && er.chiTiet[0]?.thong_bao ? ` ${er.chiTiet[0].thong_bao}` : '');
 

@@ -238,14 +238,32 @@ test('NS-06 gỡ phân công: 200, mất khỏi DB; lần 2 → 404; chỉ gỡ 
   assert.equal(await dem_pc(nv.ma_nhan_vien, c2.ma_ca), 1);
   assert.equal((await goi('delete', `/api/nhan-su/phan-cong?${q}`)).status, 404);
 });
-test('NS-06 gỡ được cả ngày đã qua; validate query; quyền', async () => {
+test('NS-06 ca của ngày đã qua là lịch sử: không gỡ được (409), vẫn còn trong DB; hôm nay gỡ được', async () => {
   const ca = await taoCa(); const nv = await taoNv();
-  const qua = cong(HOM_NAY, -10);
+  const qua = cong(HOM_NAY, -1);
   await pool.query('INSERT INTO PhanCong (ma_nhan_vien, ma_ca, ngay_lam) VALUES (?,?,?)', [nv.ma_nhan_vien, ca.ma_ca, qua]);
   const q = `ma_nhan_vien=${nv.ma_nhan_vien}&ma_ca=${ca.ma_ca}&ngay_lam=${qua}`;
+  for (const nguoi of ['admin', 'quanly']) {
+    const r = await goi('delete', `/api/nhan-su/phan-cong?${q}`, nguoi);
+    assert.equal(r.status, 409, JSON.stringify(r.body));
+    assert.equal(r.body.loi, 'PHAN_CONG_DA_QUA');
+  }
+  assert.equal(await dem_pc(nv.ma_nhan_vien, ca.ma_ca), 1);
+  // ngày đã qua nhưng không có phân công: vẫn 404 (không lộ khác biệt nào ngoài việc không tồn tại)
+  assert.equal((await goi('delete', `/api/nhan-su/phan-cong?ma_nhan_vien=${nv.ma_nhan_vien}&ma_ca=${ca.ma_ca}&ngay_lam=${cong(HOM_NAY, -5)}`)).status, 404);
+  // hôm nay: gỡ được
+  await xep({ ma_nhan_vien: nv.ma_nhan_vien, ma_ca: ca.ma_ca, ngay_lam: HOM_NAY });
+  assert.equal((await goi('delete', `/api/nhan-su/phan-cong?ma_nhan_vien=${nv.ma_nhan_vien}&ma_ca=${ca.ma_ca}&ngay_lam=${HOM_NAY}`)).status, 200);
+  assert.equal(await dem_pc(nv.ma_nhan_vien, ca.ma_ca), 1);
+});
+test('NS-06 validate query; quyền', async () => {
+  const ca = await taoCa(); const nv = await taoNv();
+  const ngay = cong(HOM_NAY, 3);
+  await pool.query('INSERT INTO PhanCong (ma_nhan_vien, ma_ca, ngay_lam) VALUES (?,?,?)', [nv.ma_nhan_vien, ca.ma_ca, ngay]);
+  const q = `ma_nhan_vien=${nv.ma_nhan_vien}&ma_ca=${ca.ma_ca}&ngay_lam=${ngay}`;
   assert.equal((await goi('delete', `/api/nhan-su/phan-cong?${q}`, 'nhanvien')).status, 403);
   assert.equal((await goi('delete', `/api/nhan-su/phan-cong?${q}`, null)).status, 401);
-  for (const bad of ['', `ma_nhan_vien=${nv.ma_nhan_vien}&ma_ca=${ca.ma_ca}`, `ma_nhan_vien=x&ma_ca=${ca.ma_ca}&ngay_lam=${qua}`, `ma_nhan_vien=${nv.ma_nhan_vien}&ma_ca=${ca.ma_ca}&ngay_lam=2026-13-01`]) {
+  for (const bad of ['', `ma_nhan_vien=${nv.ma_nhan_vien}&ma_ca=${ca.ma_ca}`, `ma_nhan_vien=x&ma_ca=${ca.ma_ca}&ngay_lam=${ngay}`, `ma_nhan_vien=${nv.ma_nhan_vien}&ma_ca=${ca.ma_ca}&ngay_lam=2026-13-01`]) {
     assert.equal((await goi('delete', `/api/nhan-su/phan-cong?${bad}`)).status, 400, bad);
   }
   assert.equal(await dem_pc(nv.ma_nhan_vien, ca.ma_ca), 1);

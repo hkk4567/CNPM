@@ -141,6 +141,10 @@ async function layPhanCong(maNv, maCa, dsNgay, conn = pool) {
   const [rows] = await conn.query(`SELECT ${COT_PC} ${TU_PC} WHERE pc.ma_nhan_vien = ? AND pc.ma_ca = ? AND pc.ngay_lam IN (?) ORDER BY pc.ngay_lam`, [maNv, maCa, dsNgay]);
   return rows;
 }
+async function coPhanCong(maNv, maCa, ngay, conn) {
+  const [rows] = await conn.query('SELECT 1 FROM PhanCong WHERE ma_nhan_vien = ? AND ma_ca = ? AND ngay_lam = ?', [maNv, maCa, ngay]);
+  return rows.length > 0;
+}
 async function goPhanCong(maNv, maCa, ngay, conn) {
   const [r] = await conn.query('DELETE FROM PhanCong WHERE ma_nhan_vien = ? AND ma_ca = ? AND ngay_lam = ?', [maNv, maCa, ngay]);
   return r.affectedRows;
@@ -155,7 +159,7 @@ async function lichTuan(tuNgay, maNv, conn = pool) {
 }
 
 module.exports = {
-  timCa, khoaCa, khoaCaDeXep, tatCaCa, taoCa, suaCa, caDaCoPhanCong, xoaCa,
+  coPhanCong, timCa, khoaCa, khoaCaDeXep, tatCaCa, taoCa, suaCa, caDaCoPhanCong, xoaCa,
   khoaNhanVienDeXep, homNay, ngayDaXep, themPhanCong, layPhanCong, goPhanCong, lichTuan,
   timNhanVien, khoaNhanVien, taoNhanVien, taoTaiKhoan, suaThongTin, doiQuyen, datMatKhau, datNghiViec,
   demAdminDangLam, lichSuLienQuan, goPhanCongTuongLai, xoaTaiKhoan, xoaNhanVien, danhSachNhanVien,

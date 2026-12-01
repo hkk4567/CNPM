@@ -9,15 +9,15 @@ SET NAMES utf8mb4;
 INSERT INTO DanhMuc (ten_danh_muc) VALUES
  ('Cà phê'), ('Trà'), ('Sinh tố'), ('Bánh');
 
-INSERT INTO SanPham (ma_danh_muc, ten_san_pham, gia_ban, trang_thai) VALUES
- (1, 'Cà phê đen',          25000, 'con_ban'),
- (1, 'Cà phê sữa',          29000, 'con_ban'),
- (1, 'Bạc xỉu',             32000, 'con_ban'),
- (2, 'Trà đào cam sả',      39000, 'con_ban'),
- (2, 'Trà sữa trân châu',   35000, 'con_ban'),
- (3, 'Sinh tố bơ',          42000, 'con_ban'),
- (4, 'Bánh tiramisu',       45000, 'con_ban'),
- (4, 'Croissant',           30000, 'ngung_ban');
+INSERT INTO SanPham (ma_danh_muc, ten_san_pham, gia_ban, trang_thai, mo_ta) VALUES
+ (1, 'Cà phê đen',          25000, 'con_ban',   'Cà phê phin đậm đà, vị đắng nhẹ và hậu ngọt, uống nóng hoặc với đá.'),
+ (1, 'Cà phê sữa',          29000, 'con_ban',   'Cà phê đậm vị pha cùng sữa đặc béo ngọt, món quen thuộc của người Việt.'),
+ (1, 'Bạc xỉu',             32000, 'con_ban',   'Nhiều sữa, ít cà phê: vị dịu, béo và dễ uống cho người mới làm quen với cà phê.'),
+ (2, 'Trà đào cam sả',      39000, 'con_ban',   'Trà đen ủ lạnh cùng đào miếng, cam tươi và sả thơm, thanh mát giải nhiệt.'),
+ (2, 'Trà sữa trân châu',   35000, 'con_ban',   'Trà sữa đậm vị với trân châu đen dai mềm nấu mỗi ngày.'),
+ (3, 'Sinh tố bơ',          42000, 'con_ban',   'Bơ sáp xay mịn với sữa, béo thơm tự nhiên, không dùng hương liệu.'),
+ (4, 'Bánh tiramisu',       45000, 'con_ban',   'Bánh tiramisu mềm mịn, vị cà phê và cacao, ăn kèm đồ uống rất hợp.'),
+ (4, 'Croissant',           30000, 'ngung_ban', 'Bánh sừng bò bơ giòn xốp nhiều lớp, dùng ngon nhất khi còn ấm.');
 
 INSERT INTO CaLamViec (ten_ca, thoi_gian_bat_dau, thoi_gian_ket_thuc) VALUES
  ('Ca sáng',  '06:00:00', '12:00:00'),

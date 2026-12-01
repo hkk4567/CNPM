@@ -1,6 +1,7 @@
 // Trang khách "Brewvie" – trang mặc định (/): xem menu tự do; thêm giỏ, đặt hàng, dùng voucher cần đăng nhập khách.
 // Hero dựng đúng bố cục hình thiết kế 735x550 (xem dat-hang.css). Dữ liệu menu/giá lấy từ CSDL qua /api/cong-khai.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { urlAnh, dangKyKhiHetPhienKhach, datHang, layMenuCongKhai, layToi, tokenKhach, xemTruoc } from '../../api/cong-khai.api.js';
 import KhachAuthModal from './KhachAuthModal.jsx';
 import './dat-hang.css';
@@ -19,17 +20,18 @@ const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.(
 // tim = tên sản phẩm (không dấu) được ghép với menu thật; không có trong menu thì ô đó được ẩn.
 const LY = [
   { key: 'mocha', tim: ['mocha'], anh: 'cup-mocha', box: [78, 298, 86, 96], x: 112, yTen: 399, yGia: 418,
-    mota: ['Rich espresso blended with', 'chocolate, steamed milk', 'and a creamy topping.'] },
+    mota: ['Espresso đậm đà hòa cùng', 'sô cô la, sữa nóng và', 'lớp kem béo mịn.'] },
   { key: 'cappuccino', tim: ['cappuccino'], anh: 'cup-cappuccino', box: [190, 350, 94, 80], x: 236, yTen: 436, yGia: 455,
-    mota: ['Espresso, steamed milk and a', 'thick cap of silky foam,', 'dusted with cocoa.'] },
+    mota: ['Espresso, sữa nóng và lớp', 'bọt sữa dày mịn, rắc', 'thêm một chút ca cao.'] },
   { key: 'latte', tim: ['latte'], anh: 'cup-latte', box: [314, 364, 90, 70], x: 360, yTen: 440, yGia: 460,
-    mota: ['Smooth espresso with velvety', 'steamed milk and a hand-poured', 'latte art finish.'] },
+    mota: ['Espresso êm dịu quyện sữa', 'nóng mềm mượt, hoàn thiện', 'bằng nghệ thuật latte art.'] },
   { key: 'espresso', tim: ['espresso', 'ca phe den'], anh: 'cup-espresso', box: [464, 346, 82, 74], x: 502, yTen: 433, yGia: 453,
-    mota: ['A short, bold shot of freshly', 'ground espresso topped with', 'a golden crema.'] },
+    mota: ['Một shot espresso đậm, xay', 'tươi, phủ lớp crema', 'vàng óng.'] },
   { key: 'coldbrew', tim: ['cold brew'], anh: 'cup-coldbrew', box: [592, 312, 66, 80], x: 631, yTen: 400, yGia: 418,
-    mota: ['Slow-steeped and served over', 'ice for a smooth, low-acid', 'finish.'] },
+    mota: ['Ủ lạnh chậm, dùng cùng đá,', 'vị êm, ít chua và', 'hậu vị mượt.'] },
 ];
-const NAV = [['Home', 222, 'top'], ['Menu', 283, 'menu'], ['Our story', 352, 'story'], ['Rewards', 428, 'rewards'], ['Contact', 497, 'contact']];
+// [nhãn, tâm x, mã mục, đường dẫn trang khác (nếu có)]
+const NAV = [['Trang chủ', 231, 'top'], ['Thực đơn', 289, 'menu'], ['Sản phẩm', 344, 'san-pham', '/san-pham'], ['Câu chuyện', 404, 'story'], ['Ưu đãi', 459, 'rewards'], ['Liên hệ', 508, 'contact']];
 
 // ảnh cho thẻ menu (khớp theo tên); không khớp thì dùng biểu tượng theo nhóm
 function anhChoSanPham(sp) {
@@ -65,6 +67,19 @@ function bieuTuongNhom(ten) {
   return I.coffee;
 }
 
+// Mô tả thật của món (cột mo_ta) chia tối đa 3 dòng ~30 ký tự cho khối "Current Pick"; dài hơn thì cắt và thêm "…"
+function chiaDong(text, soDong = 3, rong = 30) {
+  const tu = String(text).trim().split(/\s+/);
+  const dong = [''];
+  for (const t of tu) {
+    const cuoi = dong.length - 1;
+    if (!dong[cuoi]) dong[cuoi] = t;
+    else if ((dong[cuoi] + ' ' + t).length <= rong) dong[cuoi] += ' ' + t;
+    else if (dong.length < soDong) dong.push(t);
+    else { dong[cuoi] = dong[cuoi].replace(/[\s,.;:]+$/, '') + '…'; break; }
+  }
+  return dong;
+}
 const ANH_MAT_DINH = ANH('cup-hero');
 const MOTA_CHUNG = ['Pha theo từng đơn từ nguyên', 'liệu tươi, đúng vị bạn thích', 'và sẵn sàng nhận tại quầy.'];
 const laAnhTai = u => /\/uploads\//.test(u || '');       // ảnh chụp do quản lý tải lên (khung chữ nhật), khác ảnh ly cắt nền của Brewvie
@@ -76,6 +91,7 @@ export default function DatHang() {
   const [dangTai, setDangTai] = useState(true);
   const [loiMenu, setLoiMenu] = useState('');
   const [gio, setGio] = useState(() => docTam('bw_gio', {}));         // { ma_san_pham: so_luong }
+  const [ghiChu, setGhiChu] = useState(() => docTam('bw_gio_ghichu', {}));   // { ma_san_pham: "ghi chú" } (chung khóa với gio.js)
   const [chon, setChon] = useState(null);                              // key ly đang "Current Pick"
   const [daTuongTac, setDaTuongTac] = useState(false);
   const [doiAnh, setDoiAnh] = useState({ cur: ANH_MAT_DINH, truoc: null, lan: 0 });
@@ -110,7 +126,7 @@ export default function DatHang() {
       document.head.appendChild(l);
     }
     document.body.classList.add('bw-body');
-    const tieuDe = document.title; document.title = 'Brewvie – Made for coffee lovers';
+    const tieuDe = document.title; document.title = 'Brewvie – Dành cho người yêu cà phê';
     return () => { document.body.classList.remove('bw-body'); document.title = tieuDe; };
   }, []);
 
@@ -122,6 +138,17 @@ export default function DatHang() {
   }, []);
   useEffect(() => { taiMenu(); }, [taiMenu]);
   useEffect(() => { luuTam('bw_gio', gio); }, [gio]);
+  useEffect(() => { luuTam('bw_gio_ghichu', ghiChu); }, [ghiChu]);
+  // món rời giỏ thì bỏ ghi chú của nó (thêm lại món đó sau này không dính ghi chú cũ)
+  useEffect(() => { setGhiChu(g => (Object.keys(g).every(ma => gio[ma]) ? g : Object.fromEntries(Object.entries(g).filter(([ma]) => gio[ma])))); }, [gio]);
+  // Từ trang Sản phẩm / Chi tiết bấm biểu tượng giỏ -> về đây với ?gio=1: mở ngăn kéo giỏ một lần rồi bỏ tham số khỏi địa chỉ
+  const yeuCauMoGio = useRef(new URLSearchParams(window.location.search).get('gio') === '1');
+  useEffect(() => {
+    if (!yeuCauMoGio.current) return;
+    yeuCauMoGio.current = false;
+    window.history.replaceState(null, '', window.location.pathname);
+    if (Object.keys(docTam('bw_gio', {})).length) setMoGio(true);
+  }, []);
 
   // ---------- phiên khách ----------
   useEffect(() => {
@@ -142,7 +169,7 @@ export default function DatHang() {
       const ly = LY.find(l => l.tim.includes(ten));
       const a = anhChoSanPham(sp);
       const src = sp.hinh_anh ? urlAnh(sp.hinh_anh) : a ? ANH(a) : ANH_MAT_DINH;
-      return { key: `sp${sp.ma_san_pham}`, sp, mota: ly ? ly.mota : MOTA_CHUNG, src, anhHero: a === 'cup-mocha' && !sp.hinh_anh ? ANH('cup-hero') : src };
+      return { key: `sp${sp.ma_san_pham}`, sp, mota: sp.mo_ta ? chiaDong(sp.mo_ta) : ly ? ly.mota : MOTA_CHUNG, src, anhHero: a === 'cup-mocha' && !sp.hinh_anh ? ANH('cup-hero') : src };
     });
   }, [menu]);
   // desktop: 5 ô theo đúng toạ độ hình thiết kế, trượt bằng hai mũi tên khi có hơn 5 món
@@ -242,9 +269,9 @@ export default function DatHang() {
   const xoaDong = ma => setGio(g => { const n = { ...g }; delete n[ma]; return n; });
 
   const mo = () => { setDongGio(false); setMoGio(true); };
-  const dongNgan = () => { setDongGio(true); setTimeout(() => { setMoGio(false); setDongGio(false); }, 280); };
+  const dongNgan = () => { setDongGio(true); setTimeout(() => { setMoGio(false); setDongGio(false); setKetQua(null); }, 280); };
   useEffect(() => {
-    const phim = e => { if (e.key === 'Escape') { if (moTim) setMoTim(false); else if (moGio) dongNgan(); } };
+    const phim = e => { if (e.key === 'Escape' && !auth) { if (moTim) setMoTim(false); else if (moGio) dongNgan(); } };
     window.addEventListener('keydown', phim);
     return () => window.removeEventListener('keydown', phim);
   });
@@ -263,7 +290,8 @@ export default function DatHang() {
   const chonLy = l => { setDaTuongTac(true); setChon(l.key); };
 
   // ---------- xem trước tiền (khuyến mãi hóa đơn + voucher) từ máy chủ ----------
-  const dsItems = useMemo(() => dong.map(d => ({ ma_san_pham: d.sp.ma_san_pham, so_luong: d.sl })), [dong]);
+  const dsItems = useMemo(() => dong.map(d => ({ ma_san_pham: d.sp.ma_san_pham, so_luong: d.sl })), [dong]);   // xem trước tiền: không cần ghi chú
+  const dsGui = dong.map(d => ({ ma_san_pham: d.sp.ma_san_pham, so_luong: d.sl, ...(ghiChu[d.sp.ma_san_pham]?.trim() ? { ghi_chu: ghiChu[d.sp.ma_san_pham].trim() } : {}) }));
   const khoaGio = JSON.stringify(dsItems);
   useEffect(() => {
     if (!moGio || !khach || !dsItems.length || ketQua) { setUuDai(null); return undefined; }
@@ -296,8 +324,8 @@ export default function DatHang() {
     if (!khach) return moDangNhap('Vui lòng đăng nhập để đặt hàng.');
     setDangGui(true);
     try {
-      const kq = await datHang({ items: dsItems, ma_code: coVoucher ? maApDung : undefined });
-      setKetQua(kq); setGio({}); boVoucher();
+      const kq = await datHang({ items: dsGui, ma_code: coVoucher ? maApDung : undefined });
+      setKetQua(kq); setGio({}); setGhiChu({}); boVoucher();
     } catch (er) {
       const chiTiet = Array.isArray(er.chiTiet) && er.chiTiet[0]?.thong_bao && er.ma === 'DU_LIEU_SAI' ? ` ${er.chiTiet[0].thong_bao}` : '';
       setLoiGui(`${er.message}${chiTiet}`);
@@ -311,7 +339,7 @@ export default function DatHang() {
   // ---------- phần hero dùng chung (desktop: bố cục tuyệt đối; mobile: xếp dọc) ----------
   const khoiPick = pick && (
     <div className="bw-pick-body is-swap" key={pick.key + (daTuongTac ? 'x' : '')}>
-      <div className="bw-pick-k">Current Pick</div>
+      <div className="bw-pick-k">Món đang chọn</div>
       <div className="bw-pick-n" style={{ fontSize: `calc(var(--s) * ${coChu(pick.sp.ten_san_pham, 24.5, 168, 0.72).toFixed(2)})` }}>{pick.sp.ten_san_pham}</div>
       <div className="bw-pick-d">{pick.mota.map((d, i) => <span key={i}>{d}{i < pick.mota.length - 1 && <br />}</span>)}</div>
       <div className="bw-pick-p"><Tien v={giaPick} />{pick.sp.co_giam_gia && <s><Tien v={pick.sp.gia_ban} /></s>}</div>
@@ -326,23 +354,24 @@ export default function DatHang() {
           <a className="bw-abs bw-logo" href="#top" onClick={e => { e.preventDefault(); di('top'); }} aria-label="Brewvie">
             <span className="bw-logo-ico">{I.cup}</span>
             <span className="bw-logo-name">Brewvie</span>
-            <span className="bw-logo-sub">MADE FOR COFFEE LOVERS</span>
+            <span className="bw-logo-sub">DÀNH CHO NGƯỜI YÊU CÀ PHÊ</span>
           </a>
           <nav className="bw-nav" aria-label="Chính">
-            {NAV.map(([ten, x, id]) => (
-              <a key={id} href={`#${id}`} className={cuon && muc === id ? 'is-on' : ''} style={{ left: `calc(var(--s) * ${x})` }} onClick={e => { e.preventDefault(); di(id); }}>{ten}</a>
+            {NAV.map(([ten, x, id, to]) => (to
+              ? <Link key={id} to={to} style={{ left: `calc(var(--s) * ${x})` }}>{ten}</Link>
+              : <a key={id} href={`#${id}`} className={cuon && muc === id ? 'is-on' : ''} style={{ left: `calc(var(--s) * ${x})` }} onClick={e => { e.preventDefault(); di(id); }}>{ten}</a>
             ))}
           </nav>
           <button className="bw-abs bw-search-btn" aria-label="Tìm món" onClick={() => setMoTim(true)}>{I.search}</button>
           {khach ? (
             <div className="bw-abs bw-user" style={{ left: `calc(var(--s) * 562)`, width: `calc(var(--s) * 132)`, top: `calc(var(--s) * 14)`, height: `calc(var(--s) * 21)` }}>
               <button className="bw-pill bw-login" style={{ position: 'static', width: '100%', height: '100%', cursor: 'pointer', background: 'transparent', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', padding: '0 8px' }} onClick={() => setMoMenuKhach(v => !v)}>{khach.ten_khach_hang}</button>
-              {moMenuKhach && <div className="bw-user-menu"><small>{khach.so_dien_thoai} · {khach.diem_tich_luy} điểm</small><button onClick={() => { setMoMenuKhach(false); setAuth({ cheDo: 'doi-mat-khau' }); }}>Đổi mật khẩu</button><button onClick={dangXuat}>Đăng xuất</button></div>}
+              {moMenuKhach && <div className="bw-user-menu"><small>{khach.so_dien_thoai} · {khach.diem_tich_luy} điểm</small><Link to="/don-hang">Đơn hàng của tôi</Link><button onClick={() => { setMoMenuKhach(false); setAuth({ cheDo: 'doi-mat-khau' }); }}>Đổi mật khẩu</button><button onClick={dangXuat}>Đăng xuất</button></div>}
             </div>
           ) : (
             <>
-              <button className="bw-abs bw-pill bw-login" onClick={() => setAuth({ cheDo: 'dang-nhap' })}>Login</button>
-              <button className="bw-abs bw-pill bw-signup" onClick={() => setAuth({ cheDo: 'dang-ky' })}>Sign up</button>
+              <button className="bw-abs bw-pill bw-login" onClick={() => setAuth({ cheDo: 'dang-nhap' })}>Đăng nhập</button>
+              <button className="bw-abs bw-pill bw-signup" onClick={() => setAuth({ cheDo: 'dang-ky' })}>Đăng ký</button>
             </>
           )}
         </header>
@@ -350,11 +379,11 @@ export default function DatHang() {
         {/* ============ HERO (bố cục theo hình thiết kế) ============ */}
         <section className="bw-stage" id="top" onMouseMove={khiRaChuot} onMouseLeave={roiChuot} aria-label="Brewvie">
           <div className="bw-glow" />
-          <svg className="bw-title" viewBox="0 0 190 100" aria-label="Great moments.">
-            <text className="l1" x="0" y="40" fontSize="41" textLength="103" lengthAdjust="spacing">Great</text>
-            <text className="l2" x="0" y="86" fontSize="41" textLength="175" lengthAdjust="spacing">moments.</text>
+          <svg className="bw-title" viewBox="0 0 190 100" aria-label="Khoảnh khắc tuyệt vời.">
+            <text className="l1" x="0" y="38" fontSize="30" textLength="168" lengthAdjust="spacing">Khoảnh khắc</text>
+            <text className="l2" x="0" y="82" fontSize="30" textLength="140" lengthAdjust="spacing">tuyệt vời.</text>
           </svg>
-          <div className="bw-abs bw-tag">Brewed to make your day a little better.</div>
+          <div className="bw-abs bw-tag">Pha chế để ngày của bạn tươi đẹp hơn một chút.</div>
 
           <div className="bw-hero-cup" ref={heroRef}>
             <div className="bw-hero-float"><div className="bw-hero-in">
@@ -388,7 +417,7 @@ export default function DatHang() {
 
           {pick && (
             <button className="bw-buy" onClick={e => muaNgay(e.currentTarget)} disabled={!pick.sp.con_hang}>
-              {I.bag}<span>{pick.sp.con_hang ? 'BUY NOW' : 'SOLD OUT'}</span>
+              {I.bag}<span>{pick.sp.con_hang ? 'MUA NGAY' : 'HẾT HÀNG'}</span>
             </button>
           )}
           {!pick && !dangTai && <div className="bw-abs" style={{ left: 0, right: 0, top: `calc(var(--s) * 470)`, textAlign: 'center', color: '#9b8f83', fontSize: 'calc(var(--s) * 9)' }}>{loiMenu || 'Menu đang được cập nhật.'}</div>}
@@ -402,17 +431,17 @@ export default function DatHang() {
               <button className="bw-search-btn" style={{ position: 'static', width: 22, height: 22 }} aria-label="Tìm món" onClick={() => setMoTim(true)}>{I.search}</button>
               {khach ? (
                 <div className="bw-user"><button className="bw-pill bw-login" style={{ position: 'static', width: 'auto', padding: '0 12px' }} onClick={() => setMoMenuKhach(v => !v)}>{khach.ten_khach_hang}</button>
-                  {moMenuKhach && <div className="bw-user-menu"><small>{khach.so_dien_thoai} · {khach.diem_tich_luy} điểm</small><button onClick={() => { setMoMenuKhach(false); setAuth({ cheDo: 'doi-mat-khau' }); }}>Đổi mật khẩu</button><button onClick={dangXuat}>Đăng xuất</button></div>}</div>
-              ) : <button className="bw-pill bw-login" style={{ position: 'static' }} onClick={() => setAuth({ cheDo: 'dang-nhap' })}>Login</button>}
+                  {moMenuKhach && <div className="bw-user-menu"><small>{khach.so_dien_thoai} · {khach.diem_tich_luy} điểm</small><Link to="/don-hang">Đơn hàng của tôi</Link><button onClick={() => { setMoMenuKhach(false); setAuth({ cheDo: 'doi-mat-khau' }); }}>Đổi mật khẩu</button><button onClick={dangXuat}>Đăng xuất</button></div>}</div>
+              ) : <button className="bw-pill bw-login" style={{ position: 'static' }} onClick={() => setAuth({ cheDo: 'dang-nhap' })}>Đăng nhập</button>}
             </div>
           </div>
           <div className="bw-m-hero">
-            <h1>Great<br />moments.</h1>
-            <p className="tag">Brewed to make your day a little better.</p>
+            <h1>Khoảnh khắc<br />tuyệt vời.</h1>
+            <p className="tag">Pha chế để ngày của bạn tươi đẹp hơn một chút.</p>
             <div className="bw-m-cup"><div className="bw-glow" /><img className={laAnhTai(anhPick) ? 'is-photo' : ''} src={anhPick} alt={pick ? pick.sp.ten_san_pham : ''} /></div>
             {pick && (
               <div className="bw-m-pick" key={pick.key}>
-                <div className="k">Current Pick</div>
+                <div className="k">Món đang chọn</div>
                 <div className="n">{pick.sp.ten_san_pham}</div>
                 <div className="d">{pick.mota.join(' ')}</div>
                 <div className="p"><Tien v={giaPick} /></div>
@@ -425,14 +454,14 @@ export default function DatHang() {
                 </button>
               ))}
             </div>
-            {pick && <button className="bw-buy bw-m-buy" onClick={e => muaNgay(e.currentTarget)} disabled={!pick.sp.con_hang}>{I.bag}<span>{pick.sp.con_hang ? 'BUY NOW' : 'SOLD OUT'}</span></button>}
+            {pick && <button className="bw-buy bw-m-buy" onClick={e => muaNgay(e.currentTarget)} disabled={!pick.sp.con_hang}>{I.bag}<span>{pick.sp.con_hang ? 'MUA NGAY' : 'HẾT HÀNG'}</span></button>}
           </div>
         </div>
 
         {/* ============ MENU ============ */}
         <section className="bw-section" id="menu">
-          <p className="bw-eyebrow bw-reveal">Order online</p>
-          <h2 className="bw-h2 bw-reveal">Our Menu</h2>
+          <p className="bw-eyebrow bw-reveal">Đặt hàng trực tuyến</p>
+          <h2 className="bw-h2 bw-reveal">Thực đơn</h2>
           <div className="bw-tools bw-reveal">
             <div className="bw-tabs">{nhom.map(n => <button key={n} className={`bw-tab${tab === n ? ' is-on' : ''}`} onClick={() => setTab(n)}>{n}</button>)}</div>
             <label className="bw-find">{I.search}<input value={q} onChange={e => setQ(e.target.value)} placeholder="Tìm món…" aria-label="Tìm món" /></label>
@@ -446,9 +475,12 @@ export default function DatHang() {
               const sl = gio[sp.ma_san_pham] || 0;
               return (
                 <article key={sp.ma_san_pham} className={`bw-card bw-reveal${sp.con_hang ? '' : ' is-het'}`} style={{ '--d': `${(i % 6) * 70}ms` }}>
-                  {sp.co_giam_gia && <span className="bw-badge">SALE</span>}
-                  <div className="bw-card-pic">{sp.hinh_anh ? <img className="bw-up" src={urlAnh(sp.hinh_anh)} alt={sp.ten_san_pham} loading="lazy" /> : anh ? <img src={ANH(anh)} alt={sp.ten_san_pham} loading="lazy" /> : bieuTuongNhom(sp.ten_danh_muc)}</div>
-                  <div><div className="bw-card-cat">{sp.ten_danh_muc}</div><h3 className="bw-card-name">{sp.ten_san_pham}</h3></div>
+                  {sp.co_giam_gia && <span className="bw-badge">GIẢM GIÁ</span>}
+                  <Link to={`/san-pham/${sp.ma_san_pham}`} className="kt-the-lk" aria-label={`Xem chi tiết ${sp.ten_san_pham}`}>
+                    <div className="bw-card-pic">{sp.hinh_anh ? <img className="bw-up" src={urlAnh(sp.hinh_anh)} alt={sp.ten_san_pham} loading="lazy" /> : anh ? <img src={ANH(anh)} alt={sp.ten_san_pham} loading="lazy" /> : bieuTuongNhom(sp.ten_danh_muc)}</div>
+                    <div><div className="bw-card-cat">{sp.ten_danh_muc}</div><h3 className="bw-card-name">{sp.ten_san_pham}</h3></div>
+                    {sp.mo_ta && <p className="kt-mota">{sp.mo_ta}</p>}
+                  </Link>
                   <div className="bw-card-foot">
                     <div className="bw-price"><Tien v={sp.gia_sau_giam} />{sp.co_giam_gia && <s><Tien v={sp.gia_ban} /></s>}</div>
                     {!sp.con_hang ? <span className="bw-card-cat">Hết hàng</span>
@@ -460,14 +492,15 @@ export default function DatHang() {
               );
             })}
           </div>
+          <p className="kt-xem-het bw-reveal"><Link className="bw-tab" to="/san-pham">Tìm kiếm nâng cao và xem tất cả sản phẩm</Link><Link className="bw-tab" to="/don-hang">Đơn hàng của tôi</Link></p>
         </section>
 
         {/* ============ OUR STORY ============ */}
         <section className="bw-section" id="story">
           <div className="bw-story">
             <div>
-              <p className="bw-eyebrow bw-reveal">Our story</p>
-              <h2 className="bw-h2 bw-reveal">Made for<br />coffee lovers</h2>
+              <p className="bw-eyebrow bw-reveal">Câu chuyện của chúng tôi</p>
+              <h2 className="bw-h2 bw-reveal">Dành cho<br />người yêu cà phê</h2>
               <p className="bw-reveal">Mỗi ly tại Brewvie được pha theo từng đơn: từ lúc xay hạt cho tới nhành kem cuối cùng. Chúng tôi chọn nguyên liệu cẩn thận và pha đúng công thức, để mỗi lần ghé quán là một khoảnh khắc đáng nhớ.</p>
               <p className="bw-reveal">Bạn có thể chọn món ngay trên trang này, gửi đơn và nhận đồ uống tại quầy khi được gọi số.</p>
             </div>
@@ -477,7 +510,7 @@ export default function DatHang() {
 
         {/* ============ REWARDS ============ */}
         <section className="bw-section bw-rew" id="rewards">
-          <p className="bw-eyebrow bw-reveal">Rewards</p>
+          <p className="bw-eyebrow bw-reveal">Ưu đãi thành viên</p>
           <h2 className="bw-h2 bw-reveal">Mỗi ly đều tích điểm</h2>
           <p className="bw-reveal">Thành viên được cộng điểm trên mỗi hóa đơn đã thanh toán (cứ 10.000₫ được 1 điểm). Hãy tạo tài khoản bằng số điện thoại của bạn; nếu số này đã đăng ký thành viên tại quán, thẻ và điểm cũ sẽ được nhận lại ngay. Đăng nhập cũng là cách để dùng mã voucher khi đặt hàng.</p>
           <div className="bw-steps">
@@ -489,11 +522,11 @@ export default function DatHang() {
 
         {/* ============ CONTACT ============ */}
         <section className="bw-section" id="contact">
-          <p className="bw-eyebrow bw-reveal">Contact</p>
+          <p className="bw-eyebrow bw-reveal">Liên hệ</p>
           <h2 className="bw-h2 bw-reveal">Ghé quán hoặc đặt ngay</h2>
           <p className="bw-reveal">Đơn gửi từ trang này sẽ hiện ngay trên màn hình của nhân viên pha chế. Thanh toán (tiền mặt, chuyển khoản hoặc ví điện tử) được thực hiện tại quầy. Cần hỗ trợ, bạn cứ báo nhân viên theo số thứ tự của đơn.</p>
         </section>
-        <footer className="bw-foot">© Brewvie · Made for coffee lovers</footer>
+        <footer className="bw-foot">© Brewvie · Dành cho người yêu cà phê</footer>
       </div>
 
       {/* ============ GIỎ HÀNG ============ */}
@@ -515,7 +548,7 @@ export default function DatHang() {
         <>
           <div className="bw-scrim" onClick={dongNgan} />
           <aside className={`bw-drawer${dongGio ? ' is-out' : ''}`} role="dialog" aria-label="Giỏ hàng">
-            <div className="bw-dr-head"><h3>{ketQua ? 'Order sent' : 'Your order'}</h3><button className="bw-x" aria-label="Đóng" onClick={() => { dongNgan(); setTimeout(() => setKetQua(null), 300); }}>{I.x}</button></div>
+            <div className="bw-dr-head"><h3>{ketQua ? 'Đã gửi đơn' : 'Đơn của bạn'}</h3><button className="bw-x" aria-label="Đóng" onClick={dongNgan}>{I.x}</button></div>
             {ketQua ? (
               <div className="bw-ok">
                 <div className="tick">{I.tick}</div>
@@ -523,7 +556,7 @@ export default function DatHang() {
                 <div className="so">#{ketQua.so_thu_tu}</div>
                 <p>Đơn của bạn đã được gửi cho quầy pha chế. Vui lòng nhớ số thứ tự này, thanh toán <b><Tien v={ketQua.uu_dai ? ketQua.uu_dai.tong_phai_tra : ketQua.tong_tien_tam_tinh} /></b> tại quầy và nhận đồ uống khi được gọi số.</p>
                 <p style={{ color: '#d9a95f' }}>Điểm thành viên sẽ được cộng khi thanh toán.</p>
-                <button className="bw-cta" style={{ width: '100%', marginTop: 8 }} onClick={() => { dongNgan(); setTimeout(() => setKetQua(null), 300); }}>Tiếp tục xem menu</button>
+                <button className="bw-cta" style={{ width: '100%', marginTop: 8 }} onClick={dongNgan}>Tiếp tục xem menu</button>
               </div>
             ) : (
               <>
@@ -534,7 +567,8 @@ export default function DatHang() {
                     return (
                       <div className="bw-line" key={sp.ma_san_pham}>
                         <div className="bw-line-pic">{sp.hinh_anh ? <img src={urlAnh(sp.hinh_anh)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 8 }} /> : a ? <img src={ANH(a)} alt="" /> : <span style={{ width: 30, height: 30, display: 'grid', color: '#d9a95f' }}>{bieuTuongNhom(sp.ten_danh_muc)}</span>}</div>
-                        <div><b>{sp.ten_san_pham}</b><small><Tien v={sp.gia_sau_giam} />{sp.co_giam_gia && ' (đã giảm)'}</small></div>
+                        <div><b>{sp.ten_san_pham}</b><small><Tien v={sp.gia_sau_giam} />{sp.co_giam_gia && ' (đã giảm)'}</small>
+                          <input className="bw-line-note" value={ghiChu[sp.ma_san_pham] || ''} maxLength={100} placeholder="Ghi chú (ít đường…)" aria-label={`Ghi chú cho ${sp.ten_san_pham}`} onChange={e => setGhiChu(g => ({ ...g, [sp.ma_san_pham]: e.target.value }))} /></div>
                         <div style={{ display: 'grid', gap: 6, justifyItems: 'end' }}>
                           <div className="bw-qty"><button aria-label="Giảm" onClick={() => doiSl(sp.ma_san_pham, -1)}>{I.minus}</button><span>{sl}</span><button aria-label="Tăng" onClick={() => doiSl(sp.ma_san_pham, 1)}>{I.plus}</button></div>
                           <button className="bw-card-cat" style={{ textTransform: 'none', letterSpacing: 0 }} onClick={() => xoaDong(sp.ma_san_pham)}>Xóa</button>

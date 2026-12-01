@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTai } from '../../hooks/useTai';
 import { useGioHang } from '../../context/GioHang';
-import { chiTietOrder, daPhucVu, ganKhach, boVoucher, huyOrder, nhapVoucher, orderDangMo, suaDong, TEN_TRANG_THAI, thanhToan, xoaDong, type DongOrder, type KetQuaThanhToan } from '../../api/hoa-don';
+import { usePhien } from '../../context/Phien';
+import { chiTietOrder, chuaCoNguoiNhan, daPhucVu, ganKhach, boVoucher, huyOrder, nhapVoucher, orderDangMo, suaDong, TEN_TRANG_THAI, thanhToan, xoaDong, type DongOrder, type KetQuaThanhToan } from '../../api/hoa-don';
 import { ApiError, thongBaoLoi } from '../../api/http';
 import { Banner, Chip, Chu, Nut, The } from '../../components/ui';
 import { HopXacNhan } from '../../components/HopXacNhan';
@@ -31,6 +32,7 @@ export default function ChiTietOrder() {
   const router = useRouter();
   const kv = useSafeAreaInsets();
   const gio = useGioHang();
+  const { nguoiDung } = usePhien();
   const { duLieu: o, dangTai, dangLamMoi, loi, taiLai, lamMoi, taiNgam } = useTai(() => chiTietOrder(ma), `ord|${ma}`);
   const [hop, setHop] = useState<Hop | null>(null);
   const [dang, setDang] = useState(false);
@@ -50,8 +52,15 @@ export default function ChiTietOrder() {
   };
 
   const quay = () => (router.canGoBack() ? router.back() : router.replace('/order'));
-  const mo = o ? orderDangMo(o.trang_thai) : false;
+  // Đơn online do nhân viên KHÁC nhận: chỉ xem, không sửa/thanh toán/hủy (máy chủ cũng chặn: 409 ORDER_DO_NGUOI_KHAC_PHU_TRACH)
+  const cuaNguoiKhac = !!o && o.nguon === 'online' && !!o.ma_nhan_vien_phuc_vu && o.ma_nhan_vien_phuc_vu !== nguoiDung?.ma_nhan_vien;
+  const mo = o ? orderDangMo(o.trang_thai) && !cuaNguoiKhac : false;
   const pha = o?.trang_thai === 'dang_pha_che';
+  // Đơn khách đặt online chưa có nhân viên nhận: không cho xem/thanh toán ở đây, chuyển sang Order online để nhân viên bấm "Phục vụ đơn này"
+  const chuyen = !!o && chuaCoNguoiNhan(o);
+  useEffect(() => {
+    if (chuyen) router.replace({ pathname: '/online', params: { chon: String(ma), t: String(Date.now()) } });
+  }, [chuyen, ma]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <View style={{ flex: 1 }}>
@@ -71,7 +80,7 @@ export default function ChiTietOrder() {
         {o && o.trang_thai === 'da_thanh_toan' && (
           <HoaDonDaThanhToan o={o} vuaTT={vuaTT} onOrderMoi={() => router.dismissTo('/')} onVeDanhSach={() => router.dismissTo('/order')} />
         )}
-        {o && o.trang_thai !== 'da_thanh_toan' && (
+        {o && !chuyen && o.trang_thai !== 'da_thanh_toan' && (
           <>
             <The style={{ gap: 4 }}>
               <Chu kieu="nho">{gioTuIso(o.thoi_gian_tao)} · {o.ten_nhan_vien}</Chu>
@@ -120,7 +129,9 @@ export default function ChiTietOrder() {
                 {pha && <Nut nhan="Đã phục vụ" kieu="vien" onPress={() => setHop({ loai: 'phucVu' })} />}
                 <Nut nhan="Hủy order" kieu="vien" onPress={() => setHop({ loai: 'huy' })} style={{ borderColor: mau.loi }} />
               </View>
-            ) : <Chu kieu="nho" style={{ textAlign: 'center' }}>Order {TEN_TRANG_THAI[o.trang_thai].toLowerCase()}, không thể sửa.</Chu>}
+            ) : cuaNguoiKhac && orderDangMo(o.trang_thai)
+              ? <Banner loai="canhBao">Đơn online này do {o.ten_nhan_vien_phuc_vu ?? 'nhân viên khác'} phụ trách, chỉ {o.ten_nhan_vien_phuc_vu ?? 'người đó'} được thêm món, thanh toán hoặc hủy. Bạn chỉ xem được.</Banner>
+              : <Chu kieu="nho" style={{ textAlign: 'center' }}>Order {TEN_TRANG_THAI[o.trang_thai].toLowerCase()}, không thể sửa.</Chu>}
           </>
         )}
       </ScrollView>

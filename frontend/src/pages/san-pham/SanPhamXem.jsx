@@ -21,6 +21,10 @@ export default function SanPhamXem({ sp, thongTinMenu, dangTaiMenu }) {
         <div><dt>Giá bán</dt><dd>{tien(sp.gia_ban)}</dd></div>
         {m && m.tong_giam_moi_ly > 0 && <div><dt>Giá sau khuyến mãi</dt><dd style={{ color: 'var(--ok-fg)' }}>{tien(m.gia_sau_giam)}</dd></div>}
       </dl>
+      <section className="truong" aria-label="Mô tả">
+        <span className="nhan">Mô tả</span>
+        {sp.mo_ta ? <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{sp.mo_ta}</p> : <p className="goi-y">Chưa có mô tả.</p>}
+      </section>
       <section className="truong" aria-label="Khuyến mãi đang áp">
         <span className="nhan">Khuyến mãi đang áp</span>
         {!m ? <p className="goi-y">{sp.trang_thai === 'con_ban' && dangTaiMenu ? 'Đang tải…' : 'Không có'}</p>

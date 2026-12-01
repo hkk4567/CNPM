@@ -6,6 +6,7 @@ export type CanhBaoKho = { ma_nguyen_lieu: number; ten_nguyen_lieu: string; don_
 export type OrderTom = {
   ma_hoa_don: number; so_thu_tu: number; thoi_gian_tao: string; trang_thai: TrangThai; phuong_thuc_thanh_toan: string | null;
   ma_khach_hang: number | null; ten_khach_hang: string | null; ma_nhan_vien: number; ten_nhan_vien: string; so_mon: number; tong_tien: number;
+  nguon?: 'quay' | 'online'; ma_nhan_vien_phuc_vu?: number | null;
 };
 export type DongOrder = {
   ma_chi_tiet: number; ma_san_pham: number; ten_san_pham: string; so_luong: number; don_gia: number; giam_gia: number;
@@ -37,6 +38,10 @@ export type DaLam = { ma_chi_tiet: number; so_luong: number }[];
 export const TEN_TRANG_THAI: Record<TrangThai, string> = {
   dang_pha_che: 'Đang pha chế', da_phuc_vu: 'Đã phục vụ', da_thanh_toan: 'Đã thanh toán', huy: 'Đã hủy',
 };
+// Đơn khách đặt online mà chưa có nhân viên nhận: phải vào màn Order online bấm "Phục vụ đơn này" trước; chưa được xem để thanh toán.
+// Đơn đã nhận rồi mà thêm món (quay về 'đang pha chế') vẫn giữ người nhận nên KHÔNG tính là chưa nhận.
+export const chuaCoNguoiNhan = (o: { nguon?: 'quay' | 'online'; trang_thai: TrangThai; ma_nhan_vien_phuc_vu?: number | null }) =>
+  o.nguon === 'online' && o.trang_thai === 'dang_pha_che' && !o.ma_nhan_vien_phuc_vu;
 export const orderDangMo = (t: TrangThai) => t === 'dang_pha_che' || t === 'da_phuc_vu';
 
 export type DongGoi = { ma_san_pham: number; so_luong: number; ghi_chu?: string | null };

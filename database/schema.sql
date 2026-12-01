@@ -28,6 +28,7 @@ CREATE TABLE SanPham (
   gia_ban       DECIMAL(12,2) NOT NULL,
   trang_thai    ENUM('con_ban','ngung_ban') NOT NULL DEFAULT 'con_ban',
   hinh_anh      VARCHAR(100) NULL,                           -- chỉ TÊN FILE ảnh (backend/uploads/san-pham/); NULL = chưa có ảnh
+  mo_ta         VARCHAR(500) NULL,                           -- mô tả ngắn hiển thị ở trang khách; NULL = chưa có mô tả
   CONSTRAINT ck_sanpham_gia CHECK (gia_ban >= 0),
   KEY idx_sanpham_danhmuc (ma_danh_muc),
   CONSTRAINT fk_sanpham_danhmuc FOREIGN KEY (ma_danh_muc) REFERENCES DanhMuc(ma_danh_muc)
