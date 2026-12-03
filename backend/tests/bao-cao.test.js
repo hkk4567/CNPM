@@ -273,3 +273,41 @@ test('KH-05 top giới hạn số dòng; lọc theo ngày; mặc định 10', as
   assert.equal(r.length, 10);
   assert.deepEqual(r.map(x => x.ma_khach_hang), ks.slice().reverse().slice(0, 10));
 });
+
+// ---------- BC-02b: top sản phẩm theo tháng / quý / năm ----------
+test('BC-02b san-pham-theo-ky: quyền (A/Q được, nhân viên 403, chưa đăng nhập 401) và validate xem/nam/top/xep_theo', async () => {
+  const d = '/api/bao-cao/san-pham-theo-ky?xem=quy&nam=2031';
+  assert.equal((await goi(d, 'admin')).status, 200);
+  assert.equal((await goi(d, 'quanly')).status, 200);
+  assert.equal((await goi(d, 'nhanvien')).status, 403);
+  assert.equal((await goi(d, null)).status, 401);
+  for (const q of ['xem=tuan', 'nam=abc', 'nam=1999', 'top=0', 'top=101', 'xep_theo=gia']) assert.equal((await goi(`/api/bao-cao/san-pham-theo-ky?${q}`)).status, 400, q);
+});
+test('BC-02b theo QUÝ năm 2031: đủ 4 cột, số ly + doanh thu từng quý, xếp theo tổng thu; top giới hạn', async () => {
+  const r = du(await goi('/api/bao-cao/san-pham-theo-ky?xem=quy&nam=2031'));
+  assert.deepEqual(r.cot, ['2031-Q1', '2031-Q2', '2031-Q3', '2031-Q4']);
+  assert.equal(r.nam, 2031);
+  assert.deepEqual(r.du_lieu.map(x => x.ma_san_pham), [D.c, D.b, D.a]);
+  assert.deepEqual(r.du_lieu[0].theo_ky, [{ so_luong: 8, doanh_thu: 200000 }, { so_luong: 0, doanh_thu: 0 }, { so_luong: 0, doanh_thu: 0 }, { so_luong: 0, doanh_thu: 0 }]);
+  const a = r.du_lieu[2];
+  assert.deepEqual(a.theo_ky.slice(0, 2), [{ so_luong: 3, doanh_thu: 81000 }, { so_luong: 1, doanh_thu: 30000 }]);
+  assert.deepEqual(a.tong, { so_luong: 4, doanh_thu: 111000 });
+  assert.deepEqual(du(await goi('/api/bao-cao/san-pham-theo-ky?xem=quy&nam=2031&top=2')).du_lieu.map(x => x.ma_san_pham), [D.c, D.b]);
+  assert.deepEqual(du(await goi('/api/bao-cao/san-pham-theo-ky?xem=quy&nam=2031&xep_theo=so_luong')).du_lieu.map(x => x.ma_san_pham), [D.c, D.a, D.b]);
+});
+test('BC-02b theo THÁNG năm 2031: 12 cột; tháng 3 và tháng 4 đúng; năm không có hóa đơn -> toàn 0', async () => {
+  const r = du(await goi('/api/bao-cao/san-pham-theo-ky?xem=thang&nam=2031'));
+  assert.equal(r.cot.length, 12); assert.equal(r.cot[2], '2031-03');
+  const a = r.du_lieu.find(x => x.ma_san_pham === D.a);
+  assert.deepEqual([a.theo_ky[2], a.theo_ky[3]], [{ so_luong: 3, doanh_thu: 81000 }, { so_luong: 1, doanh_thu: 30000 }]);
+  const trong = du(await goi('/api/bao-cao/san-pham-theo-ky?xem=thang&nam=2032'));
+  assert.equal(trong.cot.length, 12); assert.deepEqual(trong.du_lieu, []);
+});
+test('BC-02b theo NĂM: cột là các năm liên tiếp có dữ liệu, có năm 2031 với số liệu đúng', async () => {
+  const r = du(await goi('/api/bao-cao/san-pham-theo-ky?xem=nam&top=100'));
+  assert.equal(r.nam, null);
+  const i = r.cot.indexOf('2031'); assert.ok(i >= 0);
+  const a = r.du_lieu.find(x => x.ma_san_pham === D.a);
+  assert.deepEqual(a.theo_ky[i], { so_luong: 4, doanh_thu: 111000 });
+  assert.deepEqual(r.cot, r.cot.map((_, k) => String(Number(r.cot[0]) + k)), 'các năm liên tiếp, không khuyết');
+});

@@ -1,5 +1,5 @@
 // Gọi API module san-pham (SP-01..SP-05, menu) và công thức (kho: KHO-03)
-import { http } from './http.js';
+import { http, taiFile } from './http.js';
 import { TTL } from './cache.js';
 import { NHAN, KHI_GHI, ghi } from './nhan-cache.js';
 import { nguon, nguonBang } from './nguon.js';
@@ -23,6 +23,14 @@ export const nguonSanPhamMayChu = tham => nguon('/san-pham', tham, dsSanPham, { 
 export const taoSanPham = d => http.post('/san-pham', d).then(ghi(KHI_GHI.sanPham));              // SP-02
 export const suaSanPham = (ma, d) => http.patch(`/san-pham/${ma}`, d).then(ghi(KHI_GHI.sanPham)); // SP-03
 export const xoaSanPham = ma => http.xoa(`/san-pham/${ma}`).then(ghi(KHI_GHI.sanPham));          // SP-04
+
+// SP-07 nhập từ Excel: file .xlsx gửi nguyên làm body. xemTruoc = chỉ kiểm tra (không ghi gì); nhap = ghi thật (tất cả hoặc không gì cả).
+// trung: sản phẩm trùng (cùng danh mục + tên) 'bo_qua' | 'cap_nhat'. Trả { da_nhap, so_dong, se_them, se_cap_nhat, bo_qua, so_loi, danh_muc_moi[], chi_tiet[] }.
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const dongGoiFile = file => new Blob([file], { type: XLSX });   // trình duyệt có thể để trống file.type -> ép đúng kiểu để backend nhận
+export const xemTruocNhapExcel = (file, trung) => http.guiFile('/san-pham/nhap-excel', dongGoiFile(file), { che_do: 'kiem_tra', trung });
+export const nhapSanPhamExcel = (file, trung) => http.guiFile('/san-pham/nhap-excel', dongGoiFile(file), { che_do: 'nhap', trung }).then(ghi(KHI_GHI.sanPham));
+export const taiMauNhapExcel = () => taiFile('/san-pham/mau-nhap-excel');
 
 // SP-06 ảnh: file JPG/PNG/WEBP tối đa 2MB (backend kiểm lại bằng byte đầu file)
 export const datAnhSanPham = (ma, file) => http.taiLen(`/san-pham/${ma}/anh`, file).then(ghi(KHI_GHI.sanPham));

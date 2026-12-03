@@ -10,6 +10,7 @@ const NHAN_KY = {
   tuan: cot => `DATE_FORMAT(DATE(${cot}) - INTERVAL WEEKDAY(${cot}) DAY, '%Y-%m-%d')`,
   thang: cot => `DATE_FORMAT(${cot}, '%Y-%m')`,
   quy: cot => `CONCAT(YEAR(${cot}), '-Q', QUARTER(${cot}))`,
+  nam: cot => `DATE_FORMAT(${cot}, '%Y')`,   // chỉ dùng cho sanPhamTheoKy (không nằm trong enum nhom của BC-01/BC-05)
 };
 
 // BC-01
@@ -29,6 +30,16 @@ async function sanPhamBanChay(loc, top, xepTheo = 'so_luong', conn = pool) {
     `SELECT s.ma_san_pham, s.ten_san_pham, SUM(c.so_luong) AS so_luong, SUM(c.so_luong * c.don_gia - c.giam_gia - c.giam_gia_hd) AS doanh_thu
      FROM ChiTietHoaDon c JOIN HoaDonDaThanhToan p ON p.ma_hoa_don = c.ma_hoa_don JOIN SanPham s ON s.ma_san_pham = c.ma_san_pham
      ${where(dk)} GROUP BY s.ma_san_pham, s.ten_san_pham ORDER BY ${XEP_SP[xepTheo]}, s.ma_san_pham ASC LIMIT ?`, [...tham, top]);
+  return rows.map(r => ({ ...r, so_luong: Number(r.so_luong), doanh_thu: Number(r.doanh_thu) }));
+}
+// BC-02b: số ly + doanh thu của TỪNG sản phẩm theo từng kỳ (tháng/quý/năm) — cùng công thức doanh thu dòng món như BC-02. Trả mọi sản phẩm có bán; cắt top làm ở service.
+async function sanPhamTheoKy(loc, nhom, conn = pool) {
+  const { dk, tham } = dieuKienNgay('p.thoi_gian_thanh_toan', loc);
+  const ky = NHAN_KY[nhom]('p.thoi_gian_thanh_toan');
+  const [rows] = await conn.query(
+    `SELECT s.ma_san_pham, s.ten_san_pham, ${ky} AS ky, SUM(c.so_luong) AS so_luong, SUM(c.so_luong * c.don_gia - c.giam_gia - c.giam_gia_hd) AS doanh_thu
+     FROM ChiTietHoaDon c JOIN HoaDonDaThanhToan p ON p.ma_hoa_don = c.ma_hoa_don JOIN SanPham s ON s.ma_san_pham = c.ma_san_pham
+     ${where(dk)} GROUP BY s.ma_san_pham, s.ten_san_pham, ky`, tham);
   return rows.map(r => ({ ...r, so_luong: Number(r.so_luong), doanh_thu: Number(r.doanh_thu) }));
 }
 // BC-03
@@ -66,4 +77,4 @@ async function theoNhanVien(loc, conn = pool) {
   return rows.map(r => ({ ...r, so_don: Number(r.so_don), doanh_thu: Number(r.doanh_thu) }));
 }
 
-module.exports = { doanhThuTheoKy, sanPhamBanChay, doanhThuTheoDanhMuc, theoPhuongThuc, chiPhiNhapTheoKy, theoNhanVien };
+module.exports = { sanPhamTheoKy, doanhThuTheoKy, sanPhamBanChay, doanhThuTheoDanhMuc, theoPhuongThuc, chiPhiNhapTheoKy, theoNhanVien };

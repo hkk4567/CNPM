@@ -97,6 +97,15 @@ await trang.route('**/api/**', route => {
     const homN0 = new Date().toISOString().slice(0, 10); const homN = q.den_ngay && q.den_ngay < homN0 ? q.den_ngay : homN0; const t = q.tu_ngay || homN; // kỳ cuối không vượt quá den_ngay (như máy chủ thật)
     const kyDs = q.nhom === 'quy' ? [0, 1, 2, 3].map(i => `${t.slice(0, 4)}-Q${i + 1}`) : q.nhom === 'thang' ? [0, 1, 2, 3].map(i => `${t.slice(0, 4)}-0${i + 1}`) : q.nhom === 'tuan' ? [thuHaiNode(t), thuHaiNode(homN)] : [t, cong(t, 1), cong(t, 2), homN];
     if (p === '/bao-cao/doanh-thu') return json(route, { ok: true, data: [...new Set(kyDs)].map((ky, i) => ({ ky, so_don: 10 + i, doanh_thu: 1000000 + i * 250000 })) });
+    if (p === '/bao-cao/san-pham-theo-ky') { // BC-02b: 10 sản phẩm giả; sản phẩm i (0-based) bán 10*(10-i)+k ly ở kỳ k, giá 30.000đ/ly
+      const xem = q.xem || 'quy'; const nam = Number(q.nam || homNayStr.slice(0, 4));
+      const cot = xem === 'thang' ? Array.from({ length: 12 }, (_, m) => `${nam}-${String(m + 1).padStart(2, '0')}`) : xem === 'quy' ? [1, 2, 3, 4].map(k => `${nam}-Q${k}`) : Array.from({ length: Number(q.den_nam || homNayStr.slice(0, 4)) - Number(q.tu_nam || Number(homNayStr.slice(0, 4)) - 1) + 1 }, (_, i) => String(Number(q.tu_nam || Number(homNayStr.slice(0, 4)) - 1) + i)); // Năm: theo khoảng tu_nam..den_nam (mặc định 2 năm gần nhất như trước)
+      const du_lieu = Array.from({ length: Math.min(Number(q.top || 10), 10) }, (_, i) => {
+        const theo_ky = cot.map((_, k) => ({ so_luong: 10 * (10 - i) + k, doanh_thu: (10 * (10 - i) + k) * 30000 }));
+        return { ma_san_pham: 100 + i, ten_san_pham: i < sp.length ? sp[i].ten_san_pham : `Sản phẩm thử ${i + 1}`, theo_ky, tong: { so_luong: theo_ky.reduce((t, x) => t + x.so_luong, 0), doanh_thu: theo_ky.reduce((t, x) => t + x.doanh_thu, 0) } };
+      });
+      return json(route, { ok: true, data: { xem, nam: xem === 'nam' ? null : nam, cot, du_lieu } });
+    }
     if (p === '/bao-cao/san-pham-ban-chay') return json(route, { ok: true, data: sp.slice(0, 6).map((s2, i) => ({ ma_san_pham: s2.ma_san_pham, ten_san_pham: s2.ten_san_pham, so_luong: 168 - i * 20, doanh_thu: (168 - i * 20) * 29000 })).slice(0, Number(q.top || 10)) });
     if (p === '/bao-cao/doanh-thu-theo-danh-muc') return json(route, { ok: true, data: [{ ma_danh_muc: 1, ten_danh_muc: 'Cà phê', doanh_thu: 6000000, ty_le: 60 }, { ma_danh_muc: 2, ten_danh_muc: 'Trà', doanh_thu: 3000000, ty_le: 30 }, { ma_danh_muc: 4, ten_danh_muc: 'Bánh', doanh_thu: 1000000, ty_le: 10 }] });
     if (p === '/bao-cao/phuong-thuc-thanh-toan') return json(route, { ok: true, data: [{ phuong_thuc: 'tien_mat', so_don: 30, tong_tien: 6000000 }, { phuong_thuc: 'chuyen_khoan', so_don: 15, tong_tien: 3000000 }, { phuong_thuc: 'vi', so_don: 5, tong_tien: 1000000 }] });
@@ -528,27 +537,70 @@ await trang.getByRole('button', { name: 'Xem báo cáo' }).click(); await trang.
 // các tab
 await trang.getByRole('link', { name: 'Xem tất cả sản phẩm' }).click();
 await trang.waitForURL('**/bao-cao/san-pham');
-await trang.getByRole('table', { name: 'Top 10 sản phẩm theo tổng thu' }).locator('tbody tr').first().waitFor();
-const bangSp = trang.getByRole('table', { name: 'Top 10 sản phẩm theo tổng thu' });
-const reqSp = bcReq['/bao-cao/san-pham-ban-chay'];
-kiemTra(await bangSp.locator('tbody tr').count() === 6 && reqSp.xep_theo === 'doanh_thu' && reqSp.top === '10' && reqSp.tu_ngay === '2026-10-05', 'tab Sản phẩm: danh sách trái 6 dòng, xếp theo doanh_thu, top 10, giữ khoảng ngày đã chọn');
-kiemTra((await bangSp.locator('tbody tr').first().innerText()).includes('4.872.000đ') && (await bangSp.locator('tfoot').innerText()).includes('20.532.000đ'), 'tab Sản phẩm: dòng đầu 4.872.000đ, tổng cộng 20.532.000đ');
-// biểu đồ cột bên phải khớp danh sách bên trái: cùng số cột, cùng số liệu
-kiemTra(await trang.locator('.bc-sp svg rect[fill="transparent"]').count() === 6 && await trang.locator('.bc-sp svg path[fill="#1B6B63"]').count() === 6, 'tab Sản phẩm: biểu đồ cột phải có đúng 6 cột như 6 dòng bên trái');
+const namNayS = homNayStr.slice(0, 4);
+const bangSp = trang.getByRole('table', { name: /^Top 10 sản phẩm theo quý/ });
+await bangSp.locator('tbody tr').first().waitFor();
 {
-  const tenDau = (await bangSp.locator('tbody tr').first().locator('td').nth(1).innerText()).trim();
-  await trang.locator('.bc-sp svg rect[fill="transparent"]').first().focus();
+  const r = bcReq['/bao-cao/san-pham-theo-ky'];
+  kiemTra(r.xem === 'quy' && r.nam === namNayS && r.top === '10' && r.xep_theo === 'doanh_thu', 'tab Sản phẩm: mặc định gọi xem=quy, năm hiện hành, top 10, xếp theo doanh thu');
+  kiemTra(await trang.locator('#bc-nam').count() === 0 && await trang.locator('#sp-nam').count() === 1, 'tab Sản phẩm: có bộ lọc riêng (ô Năm riêng), không hiện bộ lọc ngày chung');
+  const dau = await bangSp.locator('thead').innerText();
+  kiemTra(['Hạng', 'Sản phẩm', 'Q1', 'Q2', 'Q3', 'Q4', 'Tổng cộng'].every(x => dau.includes(x)), 'tab Sản phẩm: bảng có Hạng, Sản phẩm, Q1..Q4, Tổng cộng');
+  kiemTra(await bangSp.locator('tbody tr').count() === 10 && (await bangSp.locator('tbody tr').first().innerText()).includes('12.180'), 'tab Sản phẩm: 10 dòng; hạng 1 có tổng 12.180 (nghìn đồng)');
+  kiemTra((await bangSp.locator('tfoot').innerText()).includes('Tổng cộng'), 'tab Sản phẩm: có dòng Tổng cộng');
+  kiemTra(await trang.locator('.bc-sp svg path').count() === 40, 'tab Sản phẩm: biểu đồ có 40 cột (10 sản phẩm x 4 quý)');
+  // rê một cột: hiện tên sản phẩm + kỳ + số liệu, các cột sản phẩm khác mờ đi
+  await trang.locator('.bc-sp svg path').first().hover();
   const tip = await trang.locator('.bd-tip').innerText();
-  kiemTra(tip.includes(tenDau) && tip.includes('4.872.000đ'), 'tab Sản phẩm: rê/focus cột 1 ra đúng tên và tổng thu của dòng hạng 1');
-  const aria = await trang.locator('.bc-sp svg[role="group"]').getAttribute('aria-label');
-  kiemTra(aria.includes('4.872.000đ') && aria.includes('6.'), 'tab Sản phẩm: mô tả biểu đồ liệt kê đủ số liệu');
+  kiemTra(tip.includes('1. ') && tip.includes('Quý 1/') && tip.includes('3.000.000đ'), 'tab Sản phẩm: rê cột Q1 của hạng 1 ra tên, "Quý 1/..." và 3.000.000đ');
+  kiemTra(await trang.locator('.bc-sp svg path').nth(1).getAttribute('opacity') === '0.22' && await trang.locator('.bc-sp svg path').first().getAttribute('opacity') === '1', 'tab Sản phẩm: rê cột -> sản phẩm khác mờ đi, sản phẩm đang rê giữ nguyên');
+  await trang.mouse.move(0, 0);
+  // rê dòng bảng làm nổi bật cột cùng sản phẩm
+  await bangSp.locator('tbody tr').nth(2).hover();
+  kiemTra((await bangSp.locator('tbody tr.bc-re').count()) === 1 && await trang.locator('.bc-sp svg path').first().getAttribute('opacity') === '0.22', 'tab Sản phẩm: rê dòng bảng làm nổi bật sản phẩm đó trên biểu đồ');
+  await trang.mouse.move(0, 0);
+  await trang.screenshot({ path: RA + '16b-bao-cao-san-pham.png', fullPage: true });
 }
-await trang.screenshot({ path: RA + '16b-bao-cao-san-pham.png', fullPage: true });
-// bộ lọc chung: chọn Quý 2 của năm hiện hành
+// Tháng: 12 cột, bảng và biểu đồ xếp dọc
+await trang.getByRole('button', { name: 'Tháng', exact: true }).click();
+await trang.getByRole('table', { name: /^Top 10 sản phẩm theo tháng/ }).locator('tbody tr').first().waitFor();
+{
+  const dau = await trang.getByRole('table', { name: /^Top 10 sản phẩm theo tháng/ }).locator('thead').innerText();
+  kiemTra(bcReq['/bao-cao/san-pham-theo-ky'].xem === 'thang' && dau.includes('T1') && dau.includes('T12'), 'tab Sản phẩm: chọn Tháng -> xem=thang, bảng có T1..T12');
+  kiemTra(await trang.locator('.bc-sp.bc-sp-doc').count() === 1 && await trang.locator('.bc-sp svg path').count() === 120, 'tab Sản phẩm (tháng): bố cục xếp dọc, biểu đồ 120 cột (10 x 12)');
+  await trang.screenshot({ path: RA + '16c-bao-cao-san-pham-thang.png', fullPage: true });
+}
+// Năm: các năm có dữ liệu, ô Năm ẩn
+await trang.getByRole('button', { name: 'Năm', exact: true }).click();
+await trang.getByRole('table', { name: /^Top 10 sản phẩm theo năm/ }).locator('tbody tr').first().waitFor();
+{
+  const r = bcReq['/bao-cao/san-pham-theo-ky']; const dau = await trang.getByRole('table', { name: /^Top 10 sản phẩm theo năm/ }).locator('thead').innerText();
+  kiemTra(r.xem === 'nam' && r.nam === undefined && dau.includes(String(Number(namNayS) - 1)) && dau.includes(`${namNayS}*`) && await trang.locator('#sp-nam').count() === 0, 'tab Sản phẩm: chọn Năm -> xem=nam không gửi nam, cột 2 năm (năm nay có *), ẩn ô Năm');
+}
+// Năm: ô Từ năm – Đến năm (mặc định Từ đầu → năm nay; chọn khoảng thì gửi tu_nam/den_nam, cột đúng khoảng; Từ năm sau Đến năm thì báo lỗi, không gọi máy chủ)
+{
+  kiemTra(await trang.locator('#sp-tu-nam').count() === 1 && await trang.locator('#sp-den-nam').count() === 1 && bcReq['/bao-cao/san-pham-theo-ky'].tu_nam === undefined && bcReq['/bao-cao/san-pham-theo-ky'].den_nam === namNayS, 'tab Sản phẩm (Năm): có ô Từ năm / Đến năm, mặc định Từ đầu → năm nay');
+  await trang.locator('#sp-tu-nam').selectOption(String(Number(namNayS) - 3));
+  await trang.getByRole('table', { name: /^Top 10 sản phẩm theo năm/ }).locator('thead').filter({ hasText: String(Number(namNayS) - 3) }).waitFor();
+  const r = bcReq['/bao-cao/san-pham-theo-ky']; const dau = await trang.getByRole('table', { name: /^Top 10 sản phẩm theo năm/ }).locator('thead th').allInnerTexts();
+  kiemTra(r.tu_nam === String(Number(namNayS) - 3) && r.den_nam === namNayS && dau.filter(t => /^\d{4}\*?$/.test(t.trim())).length === 4, 'tab Sản phẩm (Năm): chọn Từ năm -> gửi tu_nam + den_nam, bảng có đủ 4 cột năm');
+  await trang.locator('#sp-den-nam').selectOption(String(Number(namNayS) - 5));
+  kiemTra(await trang.getByText('“Từ năm” đang sau “Đến năm”.').count() === 1 && await trang.getByRole('button', { name: 'Xem báo cáo' }).isDisabled(), 'tab Sản phẩm (Năm): Từ năm sau Đến năm -> báo lỗi và khóa nút Xem báo cáo');
+  await trang.locator('#sp-tu-nam').selectOption('');
+  await trang.locator('#sp-den-nam').selectOption(namNayS);
+}
+// Số ly + Top 5
 await trang.getByRole('button', { name: 'Quý', exact: true }).click();
-await trang.locator('#bc-quy').selectOption('2'); await trang.locator('#bc-nam').selectOption(homNayStr.slice(0, 4));
-await trang.getByRole('button', { name: 'Xem báo cáo' }).click(); await trang.waitForTimeout(450);
-kiemTra(bcReq['/bao-cao/san-pham-ban-chay'].tu_ngay === `${homNayStr.slice(0, 4)}-04-01` && bcReq['/bao-cao/san-pham-ban-chay'].den_ngay === `${homNayStr.slice(0, 4)}-06-30`, 'tab Sản phẩm: bộ lọc chung Quý 2 -> 01/04 đến 30/06');
+await trang.getByRole('button', { name: 'Số ly', exact: true }).click();
+await trang.locator('#sp-top').selectOption('5');
+await trang.getByRole('table', { name: /^Top 5 sản phẩm theo quý/ }).locator('tbody tr').first().waitFor();
+{
+  const r = bcReq['/bao-cao/san-pham-theo-ky']; const b5 = trang.getByRole('table', { name: /^Top 5 sản phẩm theo quý/ });
+  kiemTra(r.xep_theo === 'so_luong' && r.top === '5' && await b5.locator('tbody tr').count() === 5 && (await b5.locator('tbody tr').first().innerText()).includes('406'), 'tab Sản phẩm: Số ly + Top 5 -> xep_theo=so_luong, top=5, 5 dòng, hạng 1 có 406 ly');
+  await trang.locator('#sp-nam').selectOption(String(Number(namNayS) - 1));
+  await trang.getByRole('table', { name: /^Top 5 sản phẩm theo quý/ }).locator('tbody tr').first().waitFor();
+  kiemTra(bcReq['/bao-cao/san-pham-theo-ky'].nam === String(Number(namNayS) - 1), 'tab Sản phẩm: đổi ô Năm -> gửi năm mới');
+}
 const kiemTraHaiCot = async (ten, soDong, dongDau, tongCong) => {
   const b = trang.locator('.bc-sp table'); await b.locator('tbody tr').first().waitFor();
   const n = await b.locator('tbody tr').count();
@@ -556,6 +608,11 @@ const kiemTraHaiCot = async (ten, soDong, dongDau, tongCong) => {
   kiemTra(await trang.locator('.bc-sp svg rect[fill="transparent"]').count() === n && await trang.locator('.bc-sp svg path[fill="#1B6B63"]').count() === n, `tab ${ten}: biểu đồ cột phải có đúng ${n} cột như bảng trái`);
 };
 await trang.getByRole('link', { name: 'Theo danh mục' }).click();
+// bộ lọc chung (các tab khác tab Sản phẩm): chọn Quý 2 của năm hiện hành
+await trang.getByRole('button', { name: 'Quý', exact: true }).click();
+await trang.locator('#bc-quy').selectOption('2'); await trang.locator('#bc-nam').selectOption(namNayS);
+await trang.getByRole('button', { name: 'Xem báo cáo' }).click(); await trang.waitForTimeout(450);
+kiemTra(bcReq['/bao-cao/doanh-thu-theo-danh-muc'].tu_ngay === `${namNayS}-04-01` && bcReq['/bao-cao/doanh-thu-theo-danh-muc'].den_ngay === `${namNayS}-06-30`, 'tab Danh mục: bộ lọc chung Quý 2 -> 01/04 đến 30/06');
 await kiemTraHaiCot('Danh mục', 3, '6.000.000đ', '10.000.000đ');
 kiemTra(!(await trang.locator('.bc-sp table thead').innerText()).includes('Tỷ lệ') && !(await trang.locator('.bc-sp tbody').innerText()).includes('%'), 'tab Danh mục: không còn cột Tỷ lệ, chỉ hiển thị doanh thu');
 await trang.screenshot({ path: RA + '15-bao-cao-danh-muc.png' });

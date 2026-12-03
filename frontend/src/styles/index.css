@@ -312,3 +312,19 @@ table.bang.bang-nho th { white-space: nowrap; }
 .sp-anh { width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; overflow: hidden; background: var(--nen-phu, #f2f2f2); display: grid; place-items: center; margin-bottom: 8px; }
 .sp-anh img { width: 100%; height: 100%; object-fit: cover; }
 .sp-anh-trong { color: #888; font-size: 14px; }
+
+/* Tab Sản phẩm (top theo tháng/quý/năm): quý/năm giữ tỷ lệ 3:2 của .bc-sp (bảng 7 cột cần chỗ); chế độ Tháng (12 cột) xếp dọc; chấm màu sản phẩm; làm nổi dòng đang rê */
+.bc-sp.bc-sp-doc > .the:first-child, .bc-sp.bc-sp-doc > .the:last-child { flex: 1 1 100%; }
+.bc-sp.bc-sp-doc .bd-cuon svg { min-width: 900px; }
+.bc-sp.bc-sp-ky table.bang { font-variant-numeric: tabular-nums; }
+.bc-sp.bc-sp-ky table.bang th, .bc-sp.bc-sp-ky table.bang td { padding-left: 6px; padding-right: 6px; }
+.bc-sp.bc-sp-ky table.bang td:nth-child(2) { white-space: normal; }   /* tên sản phẩm dài được xuống dòng để nhường chỗ cho các cột số */
+.bc-sp.bc-sp-ky table.bang th:first-child, .bc-sp.bc-sp-ky table.bang td:first-child { width: 1%; padding-right: 0; }   /* cột Hạng gọn để cột Tổng cộng không bị cắt */
+.bc-sp.bc-sp-ky table.bang td:nth-child(2) { min-width: 104px; }
+/* Tháng (12 cột + Tổng cộng): chữ số nhỏ lại, đệm hẹp để vừa khung ~1360px không cuộn ngang */
+.bc-sp.bc-sp-doc table.bang { font-size: 13px; }
+.bc-sp.bc-sp-doc table.bang th, .bc-sp.bc-sp-doc table.bang td { padding-left: 3px; padding-right: 3px; }
+.bc-sp.bc-sp-doc table.bang td:nth-child(2) { min-width: 130px; }
+.bc-cham { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+.bc-sp tbody tr.bc-re { background: var(--teal-row); }
+.bc-sp th.bc-tc, .bc-sp td.bc-tc { background: var(--teal-row); }

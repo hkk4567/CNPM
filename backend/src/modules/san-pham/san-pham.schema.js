@@ -38,4 +38,10 @@ const phanTrang = {
 const menuQuery = z.object({ ma_danh_muc: maDanhMucLoc.optional(), tu_khoa: tuKhoa.optional() });
 const danhSachQuery = z.object({ ma_danh_muc: maDanhMucLoc.optional(), tu_khoa: tuKhoa.optional(), trang_thai: trangThai.optional(), ...phanTrang });
 
-module.exports = { ma, tenDanhMuc, taoSanPham, suaSanPham, menuQuery, danhSachQuery };
+// Nhập Excel: che_do 'kiem_tra' (xem trước, không ghi gì - mặc định) | 'nhap' (ghi thật); trung: sản phẩm trùng (cùng danh mục + tên) 'bo_qua' (mặc định) | 'cap_nhat'
+const nhapExcelQuery = z.object({
+  che_do: z.enum(['kiem_tra', 'nhap'], { error: 'che_do phải là kiem_tra hoặc nhap' }).optional(),
+  trung: z.enum(['bo_qua', 'cap_nhat'], { error: 'trung phải là bo_qua hoặc cap_nhat' }).optional(),
+});
+
+module.exports = { nhapExcelQuery, ma, tenDanhMuc, taoSanPham, suaSanPham, menuQuery, danhSachQuery };

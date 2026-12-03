@@ -910,3 +910,28 @@ Lỗi sót: lần trước chỉ chặn việc NHẬN đơn, nên acc 1 nhận x
 - Backend không cần đổi: `POST /cong-khai/dat-hang` đã nhận `ghi_chu` từng dòng (đã có test `cong-khai-san-pham-don.test.js`); trang "Đơn hàng của tôi" đã hiện "Ghi chú: ...".
 - Mobile nhân viên (`online.tsx`): thẻ đơn online hiện ghi chú của khách; bỏ nhãn hệ thống "[Online] tên - SĐT |" ở dòng đầu cho gọn (tên + SĐT đã nằm trên thẻ). Chi tiết order vẫn hiện nguyên ghi chú.
 - Kiểm: Playwright (API giả) ở trang con và trang chủ: gõ ghi chú rồi Gửi đơn, body gửi lên đúng `ghi_chu` của từng món.
+
+
+## Báo cáo: xuất Excel (bước 1 của "Excel + PDF")
+- Nút **Xuất Excel** cạnh "Xem báo cáo" ở trang Báo cáo: tải 1 file `.xlsx` gồm 7 sheet (Doanh thu · Sản phẩm · Theo danh mục · Thanh toán · Chi phí & doanh thu · Theo nhân viên · Khách hàng) theo bộ lọc ĐÃ ÁP (khoảng ngày, gom theo, top). Dòng "Tổng" và cột tỷ lệ / trung bình / chênh lệch là công thức Excel (sửa số thì tự tính lại).
+- Backend: `GET /api/bao-cao/xuat-excel?tu_ngay&den_ngay&nhom&top` (admin/quản lý, trả file nhị phân). Mới: `bao-cao.excel.js` (dựng workbook, hàm thuần), `service.xuatExcel` (gom 7 báo cáo), schema `xuatExcel`, controller `xuatExcel`; `app.js` CORS thêm `Content-Disposition`. Thư viện mới: **exceljs** (`cd backend && npm install`).
+- Frontend: `api/http.js` `taiFile`, `api/bao-cao.api.js` `xuatExcel`, `utils/tai-xuong.js` `luuBlob`, nút + báo lỗi ở `pages/bao-cao/index.jsx`.
+- Test: `backend/tests/bao-cao-excel.test.js` (5 test, không cần MySQL, đọc lại file để kiểm sheet/công thức). Đã kiểm: 5/5 đạt; LibreOffice tính lại 26 công thức, 0 lỗi; controller trả đúng header xlsx; `vite build` ok. **Chưa chạy được:** gọi thật qua MySQL/trình duyệt (sandbox không có MySQL) — bạn bấm thử nút trên máy.
+
+
+## Sản phẩm: nhập từ Excel (SP-07) — bước 2
+- Nút **Nhập từ Excel** ở màn Sản phẩm: tải file mẫu → chọn file → tự kiểm tra (xem trước từng dòng, CHƯA ghi gì) → bấm "Nhập N sản phẩm". Có dòng lỗi thì không nhập gì cả (tất cả hoặc không gì cả, trong 1 transaction).
+- Cột: Danh mục · Tên sản phẩm · Giá bán (bắt buộc) · Trạng thái ("Đang bán"/"Ngừng bán", trống = đang bán) · Mô tả. Dòng tiêu đề tìm theo tên cột trong 15 dòng đầu; tối đa 500 dòng, file ≤ 2MB. Giá nhận số hoặc chữ kiểu "29.000đ"; số nguyên đồng 0–100.000.000.
+- Danh mục chưa có thì tự tạo. Trùng = cùng danh mục + tên (không phân biệt hoa thường/dấu): chọn "bỏ qua" (mặc định) hoặc "cập nhật giá, mô tả, trạng thái". Trùng ngay trong file = lỗi.
+- API: `POST /api/san-pham/nhap-excel?che_do=kiem_tra|nhap&trung=bo_qua|cap_nhat` (body = nguyên file .xlsx, Content-Type xlsx) và `GET /api/san-pham/mau-nhap-excel`, đều admin/quản lý; khai báo TRƯỚC `/:ma`.
+- Code: backend `san-pham.nhap-excel.js` (đọc file, lập kế hoạch, dựng file mẫu — hàm thuần), `service.nhapExcel/fileMau`, `repo.dsTenSanPham`, schema `nhapExcelQuery`; frontend `NhapExcelDialog.jsx`, `san-pham.api.js` (`xemTruocNhapExcel`, `nhapSanPhamExcel`, `taiMauNhapExcel`), `http.guiFile`.
+- Test: `backend/tests/san-pham-nhap-excel.test.js` (8 test, không cần MySQL: đọc/lỗi từng dòng/lập kế hoạch/file mẫu/service với repo giả). Đã kiểm: 8/8, `npm test` frontend 52/52, `vite build` ok, Playwright (trình duyệt thật + service thật, repo giả): tải mẫu, xem trước, nhập, file lỗi khóa nút. **Chưa chạy được:** ghi thật vào MySQL (không có MySQL ở sandbox) — chạy `cd backend && npm test`, rồi thử nhập file mẫu trên máy.
+
+## Bước 17 – Báo cáo › tab Sản phẩm: top theo Tháng / Quý / Năm (bảng trái + biểu đồ cột nhóm phải)
+- Backend: `GET /api/bao-cao/san-pham-theo-ky?xem=thang|quy|nam&nam=YYYY&top=5|10|20|50&xep_theo=doanh_thu|so_luong`
+  (repo `sanPhamTheoKy`, service `gopTheoKy` thuần, test `tests/bao-cao-san-pham-ky.test.js`; test DB BC-02b nằm trong `bao-cao.test.js`).
+- Frontend: `pages/bao-cao/SanPhamTop.jsx` (bộ lọc riêng, tab này không dùng bộ lọc ngày chung), `components/BieuDo.jsx` `CotChart` hỗ trợ cột nhóm + tooltip từng cột + rê chéo bảng/cột/chú giải.
+- Màu theo THỨ HẠNG trong lần xem (8 màu + 2 xám sọc cho hạng 9–10), không theo sản phẩm. Kỳ có `*` = chưa kết thúc.
+- Quý/Năm: bảng 3 : biểu đồ 2 cạnh nhau; Tháng (12 cột): bảng trên, biểu đồ dưới (chữ 13px cho vừa 1360px).
+- "Xuất Excel" ở tab này xuất đúng khoảng năm đang xem.
+- Lưu ý: kiểm tra smoke "rê/focus cột hôm nay… 1.750.000đ" (có từ trước) sẽ fail nếu chạy vào ngày 1–3 của tháng.

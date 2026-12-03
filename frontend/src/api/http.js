@@ -66,6 +66,23 @@ async function goi(phuongThuc, duongDan, { query, body, file } = {}) {
   return json;
 }
 
+// Tải file nhị phân (Excel...): trả { blob, tenFile }. Lỗi JSON { ok:false } của backend vẫn thành ApiError như các lệnh gọi khác.
+export async function taiFile(duongDan, query) {
+  const headers = {};
+  const token = luuToken.lay();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  let res;
+  try { res = await fetch(dungUrl(duongDan, query), { headers }); }
+  catch { throw new ApiError(0, 'MAT_KET_NOI', 'Không kết nối được máy chủ. Hãy kiểm tra backend và MySQL (XAMPP) đã bật chưa.'); }
+  if (!res.ok) {
+    let json = null; try { json = await res.json(); } catch { /* không phải JSON */ }
+    if (res.status === 401 && token) { luuToken.xoa(); if (khiHetPhien) khiHetPhien(); }
+    throw new ApiError(res.status, json?.loi || 'LOI_KHONG_RO', json?.thong_bao || `Lỗi ${res.status}`, json?.chi_tiet);
+  }
+  const tenFile = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') || '')?.[1] || 'tai-xuong';
+  return { blob: await res.blob(), tenFile };
+}
+
 export const http = {
   get: async (p, query) => (await goi('GET', p, { query })).data,
   // Danh sách có phân trang: trả cả { data, tong_so_ban_ghi, trang, moi_trang }
@@ -73,6 +90,7 @@ export const http = {
   post: async (p, body) => (await goi('POST', p, { body })).data,
   put: async (p, body) => (await goi('PUT', p, { body })).data,
   patch: async (p, body) => (await goi('PATCH', p, { body })).data,
+  guiFile: async (p, file, query) => (await goi('POST', p, { file, query })).data, // gửi nguyên file làm body (POST), kèm query
   taiLen: async (p, file) => (await goi('PUT', p, { file })).data,
   xoa: async p => (await goi('DELETE', p)).data,
 };

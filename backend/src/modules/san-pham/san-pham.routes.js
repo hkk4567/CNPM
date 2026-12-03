@@ -22,6 +22,10 @@ const sanPham = express.Router();
 sanPham.use(xacThuc);
 sanPham.get('/menu', validate({ query: schema.menuQuery }), controller.menu);                                         // POS-01 (A/Q/N)
 sanPham.get('/', quanTri, validate({ query: schema.danhSachQuery }), controller.danhSach);                             // SP-05
+// Nhập Excel: đặt TRƯỚC '/:ma'. Body là nguyên file .xlsx (tối đa 2MB).
+const nhanExcel = express.raw({ type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', limit: '2mb' });
+sanPham.get('/mau-nhap-excel', quanTri, controller.fileMau);                                                          // SP-07
+sanPham.post('/nhap-excel', quanTri, validate({ query: schema.nhapExcelQuery }), nhanExcel, controller.nhapExcel);    // SP-07
 sanPham.get('/:ma', quanTri, validate({ params: schema.ma }), controller.chiTiet);                                     // SP-05
 sanPham.post('/', quanTri, validate({ body: schema.taoSanPham }), controller.tao);                                     // SP-02
 sanPham.patch('/:ma', quanTri, validate({ params: schema.ma, body: schema.suaSanPham }), controller.sua);              // SP-03

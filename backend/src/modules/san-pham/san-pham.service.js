@@ -4,6 +4,7 @@ const khuyenMaiService = require('../khuyen-mai/khuyen-mai.service');
 const { loi } = require('../../utils/loi-nghiep-vu');
 const { withTransaction } = require('../../utils/transaction');
 const luuAnh = require('../../utils/luu-anh');
+const nhapXlsx = require('./san-pham.nhap-excel');
 
 const ERR_TRUNG = 1062;      // UNIQUE bị vi phạm
 const ERR_DANG_DUNG = 1451;  // khóa ngoại đang được tham chiếu
@@ -103,6 +104,38 @@ async function xoaAnhSanPham(ma) {
   return repo.timSanPham(ma);
 }
 
+// ---------- Nhập từ Excel ----------
+const fileMau = async () => nhapXlsx.dungFileMau(await repo.dsDanhMuc());
+
+// kiem_tra: chỉ phân tích, trả kế hoạch. nhap: ghi thật trong MỘT transaction, và CHỈ khi file không có dòng lỗi (tất cả hoặc không gì cả).
+async function nhapExcel(buf, { che_do = 'kiem_tra', trung = 'bo_qua' } = {}) {
+  if (!Buffer.isBuffer(buf) || buf.length === 0) throw loi.duLieuSai('Chưa có file Excel. Gửi file .xlsx (tối đa 2MB).');
+  let doc;
+  try { doc = await nhapXlsx.docFile(buf); } catch (e) { if (e.thongBao) throw loi.duLieuSai(e.thongBao); throw e; }
+  const lap = (dm, co) => nhapXlsx.lapKeHoach(doc.dong, dm, co, trung);
+  if (che_do === 'kiem_tra') {
+    const kh = lap(await repo.dsDanhMuc(), await repo.dsTenSanPham());
+    return { ...kh, da_nhap: false };
+  }
+  return withTransaction(async conn => {
+    const dm = await repo.dsDanhMuc(conn);
+    const kh = lap(dm, await repo.dsTenSanPham(conn, true));
+    if (kh.so_loi > 0) return { ...kh, da_nhap: false };
+    const maDm = new Map(dm.map(d => [nhapXlsx.chuanHoa(d.ten_danh_muc), d.ma_danh_muc]));
+    for (const ten of kh.danh_muc_moi) maDm.set(nhapXlsx.chuanHoa(ten), await repo.taoDanhMuc(ten, conn));
+    for (const c of kh.chi_tiet) {
+      if (c.hanh_dong === 'them') {
+        c.ma_san_pham = await repo.taoSanPham({ ma_danh_muc: maDm.get(nhapXlsx.chuanHoa(c.ten_danh_muc)), ten_san_pham: c.ten_san_pham, gia_ban: c.gia_ban, trang_thai: c.trang_thai, mo_ta: c.mo_ta || null }, conn);
+      } else if (c.hanh_dong === 'cap_nhat') {
+        const d = { gia_ban: c.gia_ban, mo_ta: c.mo_ta || null };
+        if (c.trang_thai) d.trang_thai = c.trang_thai;
+        await repo.suaSanPham(c.ma_san_pham, d, conn);
+      }
+    }
+    return { ...kh, da_nhap: true };
+  });
+}
+
 // Xóa kèm công thức và liên kết khuyến mãi trong một transaction; sản phẩm đã bán thì chỉ được ngừng bán
 async function xoaSanPham(ma) {
   const daBan = () => loi.xungDot('SAN_PHAM_DA_BAN', 'Sản phẩm đã được bán trong hóa đơn nên không xóa được; hãy chuyển sang ngừng bán (trang_thai = ngung_ban)');
@@ -131,6 +164,7 @@ async function khoaSanPham(ma, conn) {
 }
 
 module.exports = {
+  fileMau, nhapExcel,
   khoaSanPham,
   dsDanhMuc, taoDanhMuc, suaDanhMuc, xoaDanhMuc,
   datAnhSanPham, xoaAnhSanPham, layMenu, layDanhSach, layNhieuSanPham, layChiTiet, taoSanPham, suaSanPham, xoaSanPham,

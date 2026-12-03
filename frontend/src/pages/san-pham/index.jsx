@@ -10,6 +10,7 @@ import SanPhamPanel from './SanPhamPanel.jsx';
 import SanPhamXem from './SanPhamXem.jsx';
 import { useReChuot } from '../../hooks/useReChuot.js';
 import DanhMucDialog from './DanhMucDialog.jsx';
+import NhapExcelDialog from './NhapExcelDialog.jsx';
 import { nguonSanPhamBang, nguonSanPhamMayChu, nguonDanhMuc, nguonMenu } from '../../api/san-pham.api.js';
 import { nguonNguyenLieuBang } from '../../api/kho.api.js';
 import { tien } from '../../utils/format.js';
@@ -23,6 +24,7 @@ export default function SanPham() {
   const [loc, setLoc] = useState({ ma_danh_muc: '', trang_thai: '' });
   const [chon, setChon] = useState(null);          // null | 'them' | mã sản phẩm
   const [moDanhMuc, setMoDanhMuc] = useState(false);
+  const [moNhapExcel, setMoNhapExcel] = useState(false);
   const rc = useReChuot();                    // xem nhanh khi rê chuột; bấm dòng = ghim (mở panel sửa)
 
   // Tải cả bảng 1 lần rồi tìm / lọc / phân trang cục bộ; bảng quá lớn thì quay về tìm ở máy chủ
@@ -82,6 +84,7 @@ export default function SanPham() {
           <p>{ds.loading && !ds.data ? 'Đang tải…' : `${tong} sản phẩm${tim.trim() || loc.ma_danh_muc || loc.trang_thai ? ' khớp bộ lọc' : ''}`}</p>
         </div>
         <div className="hang-nut">
+          <button type="button" className="btn" onClick={() => setMoNhapExcel(true)}>Nhập từ Excel</button>
           <button type="button" className="btn" onClick={() => setMoDanhMuc(true)}>Quản lý danh mục</button>
           <button type="button" className="btn btn-primary" onClick={() => setChon('them')}>Thêm sản phẩm</button>
         </div>
@@ -140,6 +143,7 @@ export default function SanPham() {
         </div>
       </div>
 
+      {moNhapExcel && <NhapExcelDialog onDaNhap={lamMoiSanPham} onDong={() => setMoNhapExcel(false)} />}
       {moDanhMuc && <DanhMucDialog danhMuc={dm.data ?? []} onDoi={() => Promise.all([dm.reload(), ds.reload()])} onDong={() => setMoDanhMuc(false)} />}
     </>
   );

@@ -93,6 +93,11 @@ async function taoSanPham(d, conn = pool) {
     [d.ma_danh_muc, d.ten_san_pham, d.gia_ban, d.trang_thai || 'con_ban', d.mo_ta ?? null]);
   return r.insertId;
 }
+// Nhập Excel: mọi (danh mục, tên) hiện có để phát hiện trùng. FOR UPDATE khi gọi trong transaction để hai lần nhập cùng lúc không chèn trùng nhau.
+async function dsTenSanPham(conn = pool, khoa = false) {
+  const [rows] = await conn.query(`SELECT ma_san_pham, ma_danh_muc, ten_san_pham FROM SanPham${khoa ? ' FOR UPDATE' : ''}`);
+  return rows;
+}
 const COT_SUA = ['ma_danh_muc', 'ten_san_pham', 'gia_ban', 'trang_thai', 'mo_ta'];
 async function suaSanPham(ma, d, conn = pool) {
   const cot = COT_SUA.filter(c => d[c] !== undefined);
@@ -111,7 +116,7 @@ async function xoaCongThuc(ma, conn) { await conn.query('DELETE FROM CongThuc WH
 async function xoaLienKetKhuyenMai(ma, conn) { await conn.query('DELETE FROM KhuyenMaiSanPham WHERE ma_san_pham = ?', [ma]); }
 async function xoaSanPham(ma, conn) { await conn.query('DELETE FROM SanPham WHERE ma_san_pham = ?', [ma]); }
 
-module.exports = {
+module.exports = { dsTenSanPham,
   dsDanhMuc, timDanhMuc, taoDanhMuc, suaDanhMuc, xoaDanhMuc, demSanPhamTrongDanhMuc,
   menu, danhSach, timSanPham, timNhieuSanPham, khoaSanPham, taoSanPham, suaSanPham, demChiTietHoaDon,
   xoaCongThuc, xoaLienKetKhuyenMai, xoaSanPham, khoaSanPhamCoTen, tenFileAnh, datAnh,

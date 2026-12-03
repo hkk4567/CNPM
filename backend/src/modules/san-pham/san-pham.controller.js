@@ -24,3 +24,13 @@ exports.chiTiet = async (req, res) => ok(res, await service.layChiTiet(req.du_li
 exports.tao = async (req, res) => ok(res, await service.taoSanPham(req.du_lieu.body), 201);
 exports.sua = async (req, res) => ok(res, await service.suaSanPham(req.du_lieu.params.ma, req.du_lieu.body));
 exports.xoa = async (req, res) => ok(res, await service.xoaSanPham(req.du_lieu.params.ma));
+
+// Nhập Excel (body = nguyên file .xlsx). File mẫu trả nhị phân, tên chỉ ASCII.
+exports.nhapExcel = async (req, res) => ok(res, await service.nhapExcel(req.body, req.du_lieu.query));
+exports.fileMau = async (req, res) => {
+  const buf = await service.fileMau();
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', 'attachment; filename="mau-nhap-san-pham.xlsx"');
+  res.setHeader('Content-Length', buf.length);
+  res.end(buf);
+};
