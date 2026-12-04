@@ -10,7 +10,7 @@ const NHAN_KY = {
   tuan: cot => `DATE_FORMAT(DATE(${cot}) - INTERVAL WEEKDAY(${cot}) DAY, '%Y-%m-%d')`,
   thang: cot => `DATE_FORMAT(${cot}, '%Y-%m')`,
   quy: cot => `CONCAT(YEAR(${cot}), '-Q', QUARTER(${cot}))`,
-  nam: cot => `DATE_FORMAT(${cot}, '%Y')`,   // chỉ dùng cho sanPhamTheoKy (không nằm trong enum nhom của BC-01/BC-05)
+  nam: cot => `DATE_FORMAT(${cot}, '%Y')`,   // năm 'YYYY': dùng cho sanPhamTheoKy và cho BC-01/BC-05 (nhom=nam)
 };
 
 // BC-01

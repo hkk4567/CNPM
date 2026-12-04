@@ -23,7 +23,7 @@ async function doc() {
 
 test('workbook có đủ 7 sheet theo 7 tab báo cáo', async () => {
   const wb = await doc();
-  assert.deepEqual(wb.worksheets.map(w => w.name), ['Doanh thu', 'Sản phẩm', 'Theo danh mục', 'Thanh toán', 'Chi phí & doanh thu', 'Theo nhân viên', 'Khách hàng']);
+  assert.deepEqual(wb.worksheets.map(w => w.name), ['Tổng quan', 'Doanh thu', 'Sản phẩm', 'Theo danh mục', 'Thanh toán', 'Chi phí & doanh thu', 'Theo nhân viên', 'Khách hàng']);
 });
 
 test('sheet Doanh thu: nhãn kỳ tiếng Việt, số liệu và dòng Tổng bằng công thức SUM', async () => {
@@ -50,5 +50,6 @@ test('nhanKy: tuần/quý/ngày', () => {
 test('schema xuatExcel: nhận nhom/top, chặn khoảng ngày ngược', () => {
   assert.equal(schema.xuatExcel.safeParse({ tu_ngay: '2031-01-01', nhom: 'quy', top: '5' }).success, true);
   assert.equal(schema.xuatExcel.safeParse({ tu_ngay: '2031-02-01', den_ngay: '2031-01-01' }).success, false);
-  assert.equal(schema.xuatExcel.safeParse({ nhom: 'nam' }).success, false);
+  assert.equal(schema.xuatExcel.safeParse({ nhom: 'nam' }).success, true, 'nhom=nam được nhận');
+  assert.equal(schema.xuatExcel.safeParse({ nhom: 'tuan_le' }).success, false);
 });

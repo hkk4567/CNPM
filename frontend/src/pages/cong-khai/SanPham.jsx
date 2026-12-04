@@ -22,7 +22,8 @@ export default function SanPham() {
   const [thongBao, HopThongBao] = useThongBao();
 
   const q = sp.get('q') || '';
-  const dm = sp.get('dm') || '';
+  const dm = sp.get('dm') || '';                  // nhiều loại: "1,3,4" (link cũ ?dm=3 vẫn đúng)
+  const dsDm = [...new Set(dm.split(',').filter(x => /^\d+$/.test(x)))];
   const giaTu = sp.get('gia_tu') || '';
   const giaDen = sp.get('gia_den') || '';
   const conHang = sp.get('con_hang') === '1';
@@ -58,7 +59,7 @@ export default function SanPham() {
   useEffect(() => {
     let huy = false;
     setDangTai(true);
-    timSanPham({ tu_khoa: q, ma_danh_muc: dm, gia_tu: giaTu, gia_den: giaDen, chi_con_hang: conHang, chi_giam_gia: giamGia, sap_xep: sx === 'mac_dinh' ? '' : sx, trang, moi_trang: MOI_TRANG })
+    timSanPham({ tu_khoa: q, ma_danh_muc: dsDm.join(','), gia_tu: giaTu, gia_den: giaDen, chi_con_hang: conHang, chi_giam_gia: giamGia, sap_xep: sx === 'mac_dinh' ? '' : sx, trang, moi_trang: MOI_TRANG })
       .then(r => { if (!huy) { setKq(r); setLoi(''); } })
       .catch(e => { if (!huy) setLoi(e.message || 'Không tải được danh sách sản phẩm'); })
       .finally(() => { if (!huy) setDangTai(false); });
@@ -73,7 +74,9 @@ export default function SanPham() {
     dat({ gia_tu: tu, gia_den: den });
   };
   const xoaLoc = () => { setSp(new URLSearchParams()); setOTim(''); };
-  const coLoc = q || dm || soLocNangCao > 0 || sx !== 'mac_dinh';
+  const bat = ma => dsDm.includes(String(ma));
+  const doiDm = ma => dat({ dm: (bat(ma) ? dsDm.filter(x => x !== String(ma)) : [...dsDm, String(ma)]).join(',') });
+  const coLoc = q || dsDm.length > 0 || soLocNangCao > 0 || sx !== 'mac_dinh';
 
   const them = s => {
     if (!s.con_hang) return;
@@ -84,7 +87,7 @@ export default function SanPham() {
 
   const ds = kq?.data ?? [];
   const tong = kq?.tong_so_ban_ghi ?? 0;
-  const tenDm = kq?.danh_muc?.find(d => String(d.ma_danh_muc) === dm)?.ten_danh_muc;
+  const tenDm = (kq?.danh_muc ?? []).filter(d => bat(d.ma_danh_muc)).map(d => d.ten_danh_muc).join(', ');
   return (
     <>
       <h1 className="kt-h1">Sản phẩm</h1>
@@ -104,11 +107,11 @@ export default function SanPham() {
         </label>
       </div>
 
-      <div className="bw-tabs kt-danh-muc" role="group" aria-label="Danh mục">
-        <button type="button" className={`bw-tab${!dm ? ' is-on' : ''}`} aria-pressed={!dm} onClick={() => dat({ dm: '' })}>Tất cả</button>
+      <div className="bw-tabs kt-danh-muc" role="group" aria-label="Danh mục (chọn được nhiều loại)">
+        <button type="button" className={`bw-tab${!dsDm.length ? ' is-on' : ''}`} aria-pressed={!dsDm.length} onClick={() => dat({ dm: '' })}>Tất cả</button>
         {(kq?.danh_muc ?? []).map(d => (
-          <button type="button" key={d.ma_danh_muc} className={`bw-tab${dm === String(d.ma_danh_muc) ? ' is-on' : ''}`} aria-pressed={dm === String(d.ma_danh_muc)}
-                  onClick={() => dat({ dm: String(d.ma_danh_muc) })}>{d.ten_danh_muc} <span className="kt-dem">{d.so_san_pham}</span></button>
+          <button type="button" key={d.ma_danh_muc} className={`bw-tab${bat(d.ma_danh_muc) ? ' is-on' : ''}`} aria-pressed={bat(d.ma_danh_muc)}
+                  onClick={() => doiDm(d.ma_danh_muc)}>{d.ten_danh_muc} <span className="kt-dem">{d.so_san_pham}</span></button>
         ))}
       </div>
 

@@ -34,11 +34,18 @@ const xemTruoc = z.object({ items, ma_code: maCodeTuyChon });
 // ---------- trang Sản phẩm / Chi tiết / Đơn hàng ----------
 const soDuong = (ten, toiDa) => z.coerce.number({ error: `${ten} phải là số` }).int(`${ten} phải là số nguyên`).min(0, `${ten} không được âm`).max(toiDa, `${ten} quá lớn`);
 const co = z.enum(['1', '0', 'true', 'false'], { error: 'Giá trị phải là 1 hoặc 0' }).transform(v => v === '1' || v === 'true');
+// Nhiều loại sản phẩm cùng lúc: ma_danh_muc=3 hoặc ma_danh_muc=1,3,4 (cũng nhận lặp tham số ?ma_danh_muc=1&ma_danh_muc=3). Kết quả là danh sách số nguyên dương không trùng.
+const nhieuDanhMuc = z.preprocess(v => (Array.isArray(v) ? v.join(',') : v),
+  z.string({ error: 'ma_danh_muc không hợp lệ' }).trim()
+    .regex(/^\d+(\s*,\s*\d+)*$/, 'ma_danh_muc phải là số hoặc danh sách số cách nhau bằng dấu phẩy (vd 1,3,4)')
+    .transform(t => [...new Set(t.split(',').map(x => Number(x.trim())))])
+    .refine(a => a.every(n => n > 0), 'ma_danh_muc phải là số nguyên dương')
+    .refine(a => a.length <= 30, 'Tối đa 30 danh mục mỗi lần lọc'));
 const SAP_XEP = ['mac_dinh', 'ten_az', 'ten_za', 'gia_tang', 'gia_giam', 'giam_nhieu'];
 
 const danhSachSanPham = z.object({
   tu_khoa: z.string().trim().max(100, 'tu_khoa tối đa 100 ký tự').optional(),
-  ma_danh_muc: z.coerce.number({ error: 'ma_danh_muc phải là số' }).int().positive().optional(),
+  ma_danh_muc: nhieuDanhMuc.optional(),
   gia_tu: soDuong('gia_tu', 100000000).optional(),
   gia_den: soDuong('gia_den', 100000000).optional(),
   chi_con_hang: co.optional(),

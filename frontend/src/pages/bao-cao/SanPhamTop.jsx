@@ -70,7 +70,7 @@ export default function SanPhamTop({ xuat, dangXuat }) {
   }));
   const moTa = `${tuaDeBd}: ${ds.map((s, r) => `${r + 1}. ${s.ten_san_pham} tổng ${hien(tongSp(s))}`).join('; ')}`;
 
-  // Xuất Excel (7 sheet) theo khoảng đang xem: Tháng/Quý = cả năm đã chọn, Năm = khoảng năm đã chọn (gom theo quý)
+  // Xuất Excel/PDF (7 bảng) theo khoảng đang xem: Tháng/Quý = cả năm đã chọn, Năm = khoảng năm đã chọn (gom theo quý)
   const locExcel = xem === 'nam'
     ? { tu_ngay: tuNam === '' ? undefined : `${tuNam}-01-01`, den_ngay: `${denNam}-12-31`, nhom: 'quy', top }   // khoảng năm đã chọn (Từ đầu = không giới hạn đầu dưới)
     : { tu_ngay: `${nam}-01-01`, den_ngay: `${nam}-12-31`, nhom: xem, top };
@@ -116,7 +116,8 @@ export default function SanPhamTop({ xuat, dangXuat }) {
           </div>
         </fieldset>
         <button type="submit" className="btn btn-primary" disabled={khoangSai}>Xem báo cáo</button>
-        <button type="button" className="btn" onClick={() => xuat(locExcel)} disabled={dangXuat || khoangSai} title="Tải file Excel gồm cả 7 báo cáo, theo năm / khoảng năm đang xem">{dangXuat ? 'Đang xuất…' : 'Xuất Excel'}</button>
+        <button type="button" className="btn" onClick={() => xuat(locExcel)} disabled={!!dangXuat || khoangSai} title="Tải file Excel gồm cả 7 báo cáo, theo năm / khoảng năm đang xem">{dangXuat === 'excel' ? 'Đang xuất…' : 'Xuất Excel'}</button>
+        <button type="button" className="btn" onClick={() => xuat(locExcel, 'pdf')} disabled={!!dangXuat || khoangSai} title="Tải file PDF (để in) gồm cả 7 báo cáo, cùng khoảng và số liệu với Excel">{dangXuat === 'pdf' ? 'Đang xuất…' : 'Xuất PDF'}</button>
       </form>
 
       {khoangSai && <div className="banner banner-loi" role="alert"><span>“Từ năm” đang sau “Đến năm”.</span></div>}

@@ -1,3 +1,4 @@
+// Tìm kết hợp AND/OR: ô "Kết hợp" quyết định trạng thái, nhân viên và tổng tiền phải khớp TẤT CẢ (AND) hay BẤT KỲ (OR); khoảng thời gian luôn bắt buộc.
 // Màn Hóa đơn (POS-10, POS-11) cho quản lý / admin: xem order và hóa đơn của MỌI thời kỳ (nhân viên chỉ xem được hôm nay).
 // Mặc định NĂM HIỆN HÀNH; chọn Năm / Quý / Tháng / 3-6-9-12 tháng / Từ ngày–đến ngày (BoLocThoiGian dùng chung với Báo cáo), lọc trạng thái, nhân viên và TÌM NÂNG CAO theo tổng tiền (>, <, >=, <=).
 // Danh sách phân trang Ở MÁY CHỦ (15 dòng/trang); dải số liệu lấy từ tong_hop của máy chủ (tính trên TOÀN BỘ kết quả lọc, không chỉ trang đang xem); Main-Sub form: bảng hóa đơn bên trái (main), bấm BẤT KỲ chỗ nào trên một hàng thì chi tiết hiện ngay bên phải (sub); mặc định luôn chọn sẵn hóa đơn đầu trang.
@@ -25,6 +26,7 @@ export default function HoaDon() {
   const [nv, setNv] = useState('');
   const [nhapTien, setNhapTien] = useState({ toan_tu: 'gte', so_tien: '' }); // ô đang gõ
   const [locTien, setLocTien] = useState(null);                              // bộ lọc tổng tiền đã bấm "Tìm": { toan_tu, so_tien } hoặc null
+  const [ketHop, setKetHop] = useState('and');                            // 'and' = khớp tất cả điều kiện, 'or' = khớp bất kỳ điều kiện
   const [trang, setTrang] = useState(1);
   const [reMa, setReMa] = useState(null); // mã hóa đơn đang rê chuột qua
   const hen = useRef(null);
@@ -33,7 +35,7 @@ export default function HoaDon() {
   const khoang = tinhKhoang(thoiGian);
   const dsNv = useDong(nguonNhanVienBang);
   const ds = useNguon(
-    nguonDsHoaDon({ tu_ngay: khoang.tu_ngay, den_ngay: khoang.den_ngay, trang_thai: trangThai, ma_nhan_vien: nv, toan_tu: locTien?.toan_tu, so_tien: locTien?.so_tien, trang, moi_trang: MOI_TRANG }, gomHomNay(khoang, hom)),
+    nguonDsHoaDon({ tu_ngay: khoang.tu_ngay, den_ngay: khoang.den_ngay, trang_thai: trangThai, ma_nhan_vien: nv, toan_tu: locTien?.toan_tu, so_tien: locTien?.so_tien, ket_hop: ketHop === 'or' ? 'or' : '', trang, moi_trang: MOI_TRANG }, gomHomNay(khoang, hom)),
     { bat: !khoang.sai },
   );
   const dong = ds.data?.data ?? [];
@@ -101,6 +103,13 @@ export default function HoaDon() {
           <input id="hd-so-tien" className="o-nhap" type="number" inputMode="numeric" min="0" step="1000" placeholder="VD: 100000" value={nhapTien.so_tien} onChange={e => setNhapTien(x => ({ ...x, so_tien: e.target.value }))} />
         </div>
         <button type="submit" className="btn btn-sm btn-primary" disabled={!soTienHopLe}>Tìm</button>
+        <div>
+          <label htmlFor="hd-ket-hop" className="sr-only">Cách kết hợp các điều kiện</label>
+          <select id="hd-ket-hop" className="o-nhap" value={ketHop} onChange={doi(setKetHop)} title="Áp dụng cho trạng thái, nhân viên và tổng tiền (khoảng thời gian luôn bắt buộc)">
+            <option value="and">Kết hợp: khớp tất cả (AND)</option>
+            <option value="or">Kết hợp: khớp bất kỳ (OR)</option>
+          </select>
+        </div>
         {locTien && <button type="button" className="btn btn-sm" onClick={xoaTien}>Bỏ lọc tổng tiền ({TOAN_TU.find(t => t[0] === locTien.toan_tu)[1]} {tien(locTien.so_tien)})</button>}
       </form>
       {khoang.sai && <div className="banner banner-loi" role="alert"><span>{khoang.sai}.</span></div>}

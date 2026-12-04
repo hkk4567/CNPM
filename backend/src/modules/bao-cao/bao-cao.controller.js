@@ -12,6 +12,15 @@ exports.chiPhiVsDoanhThu = bao(service.chiPhiVsDoanhThu);      // BC-05
 exports.theoNhanVien = bao(service.theoNhanVien);              // BC-06
 
 // Xuất Excel: trả file nhị phân (không phải { ok, data }). Tên file chỉ dùng ký tự ASCII.
+exports.xuatPdf = async (req, res) => {
+  const q = req.du_lieu.query;
+  const buf = await service.xuatPdf(q);
+  const ten = `bao-cao_${q.tu_ngay || 'dau'}_${q.den_ngay || 'nay'}.pdf`;
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${ten}"`);
+  res.setHeader('Content-Length', buf.length);
+  res.end(buf);
+};
 exports.xuatExcel = async (req, res) => {
   const q = req.du_lieu.query;
   const buf = await service.xuatExcel(q);

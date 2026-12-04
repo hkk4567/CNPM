@@ -14,6 +14,7 @@ router.get('/doanh-thu-theo-danh-muc', validate({ query: schema.khoangNgay }), c
 router.get('/phuong-thuc-thanh-toan', validate({ query: schema.khoangNgay }), controller.theoPhuongThuc);  // BC-04
 router.get('/chi-phi-vs-doanh-thu', validate({ query: schema.theoNhom }), controller.chiPhiVsDoanhThu);    // BC-05
 router.get('/doanh-thu-theo-nhan-vien', validate({ query: schema.khoangNgay }), controller.theoNhanVien);  // BC-06
+router.get('/xuat-pdf', validate({ query: schema.xuatExcel }), controller.xuatPdf);                          // xuất .pdf (cùng bộ lọc, cùng số liệu với Excel)
 router.get('/xuat-excel', validate({ query: schema.xuatExcel }), controller.xuatExcel);                      // xuất .xlsx cả 7 báo cáo
 
 module.exports = router;

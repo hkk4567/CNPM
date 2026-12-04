@@ -2,6 +2,7 @@
 const repo = require('./bao-cao.repository');
 const khachHang = require('../khach-hang/khach-hang.service');
 const { dungWorkbook } = require('./bao-cao.excel');
+const { dungPdf } = require('./bao-cao.pdf');
 
 const lamTron2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
 
@@ -62,14 +63,25 @@ async function chiPhiVsDoanhThu({ nhom = 'ngay', ...loc }) {
     .map(r => ({ ...r, chenh_lech: lamTron2(r.doanh_thu - r.chi_phi_nhap) }));
 }
 
-// Xuất Excel: gom cả 7 báo cáo (cùng khoảng ngày) rồi dựng workbook; trả Buffer .xlsx.
-async function xuatExcel({ nhom = 'ngay', top = 10, ...khoang }) {
+// Gom cả 7 báo cáo (cùng khoảng ngày, cùng nhóm, cùng top). Excel và PDF đều lấy từ ĐÂY nên cùng truy vấn, cùng số liệu.
+async function gomDuLieuXuat({ nhom = 'ngay', top = 10, ...khoang }) {
   const [doanhThu, banChay, danhMuc, phuongThuc, chiPhi, nhanVien, kh] = await Promise.all([
     doanhThuTheoThoiGian({ ...khoang, nhom }), sanPhamBanChay({ ...khoang, top }), doanhThuTheoDanhMuc(khoang), theoPhuongThuc(khoang),
     chiPhiVsDoanhThu({ ...khoang, nhom }), theoNhanVien(khoang), khachHang.topKhach({ ...khoang, top }),
   ]);
-  const wb = dungWorkbook({ doanhThu, banChay, danhMuc, phuongThuc, chiPhi, nhanVien, khachHang: kh }, { ...khoang, nhom, top });
-  return Buffer.from(await wb.xlsx.writeBuffer());
+  return { du_lieu: { doanhThu, banChay, danhMuc, phuongThuc, chiPhi, nhanVien, khachHang: kh }, loc: { ...khoang, nhom, top } };
 }
 
-module.exports = { gopTheoKy, sanPhamTheoKy, xuatExcel, doanhThuTheoThoiGian, sanPhamBanChay, doanhThuTheoDanhMuc, theoPhuongThuc, chiPhiVsDoanhThu, theoNhanVien };
+// Xuất Excel: dựng workbook; trả Buffer .xlsx.
+async function xuatExcel(q) {
+  const { du_lieu, loc } = await gomDuLieuXuat(q);
+  return Buffer.from(await dungWorkbook(du_lieu, loc).xlsx.writeBuffer());
+}
+
+// Xuất PDF: cùng dữ liệu và cùng bảng số liệu với Excel; trả Buffer .pdf.
+async function xuatPdf(q) {
+  const { du_lieu, loc } = await gomDuLieuXuat(q);
+  return dungPdf(du_lieu, loc);
+}
+
+module.exports = { gopTheoKy, sanPhamTheoKy, xuatExcel, xuatPdf, gomDuLieuXuat, doanhThuTheoThoiGian, sanPhamBanChay, doanhThuTheoDanhMuc, theoPhuongThuc, chiPhiVsDoanhThu, theoNhanVien };

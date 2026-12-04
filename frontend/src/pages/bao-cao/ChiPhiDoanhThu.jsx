@@ -6,7 +6,7 @@ import { BangSo, ChiSo, CotChart, MAU, TheBieuDo } from '../../components/BieuDo
 import { TEN_NHOM_KY, dauTien, dayDuKy, kyHienTai, nhanKy, nhanKyDai, tien } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
-const TEN_NHOM = { ngay: 'ngày', tuan: 'tuần', thang: 'tháng', quy: 'quý' };
+const TEN_NHOM = { ngay: 'ngày', tuan: 'tuần', thang: 'tháng', quy: 'quý', nam: 'năm' };
 const CHUOI = [{ ten: 'Doanh thu', mau: MAU.doanhThu }, { ten: 'Chi phí nhập hàng', mau: MAU.chiPhi }];
 
 export default function ChiPhiDoanhThu({ loc }) {

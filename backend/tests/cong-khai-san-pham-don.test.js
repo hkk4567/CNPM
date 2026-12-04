@@ -78,8 +78,22 @@ test('lọc giá, sắp xếp, phân trang', async () => {
   assert.equal((await get(`${base}&chi_con_hang=true`)).body.tong_so_ban_ghi, 3, 'món không công thức = còn hàng');
 });
 
+test('lọc nhiều loại: ma_danh_muc=a,b (hoặc lặp tham số) trả món của BẤT KỲ loại nào; mã trùng/khoảng trắng vẫn đúng', async () => {
+  const [[{ ma_danh_muc: dm2 }]] = await pool.query('SELECT ma_danh_muc FROM DanhMuc WHERE ma_danh_muc <> ? ORDER BY ma_danh_muc LIMIT 1', [dm]);
+  const ngoai = (await get(`/api/cong-khai/san-pham?ma_danh_muc=${dm2}&moi_trang=48`)).body.tong_so_ban_ghi;
+  const trong = (await get(`/api/cong-khai/san-pham?ma_danh_muc=${dm}`)).body.tong_so_ban_ghi;
+  for (const q of [`ma_danh_muc=${dm},${dm2}`, `ma_danh_muc=${dm}&ma_danh_muc=${dm2}`, `ma_danh_muc=${dm},${dm2},${dm}`]) {
+    const r = await get(`/api/cong-khai/san-pham?${q}&moi_trang=48`);
+    assert.equal(r.status, 200, q);
+    assert.equal(r.body.tong_so_ban_ghi, trong + ngoai, q);
+  }
+  // kết hợp với từ khóa: chỉ giữ món khớp trong các loại đã chọn
+  const k = await get(`/api/cong-khai/san-pham?ma_danh_muc=${dm},${dm2}&tu_khoa=${encodeURIComponent('duong den')}`);
+  assert.deepEqual(ten(k), ['TEST_CS_Đường đen']);
+});
+
 test('tham số sai -> 400', async () => {
-  for (const q of ['gia_tu=5000&gia_den=1000', 'sap_xep=lung_tung', 'moi_trang=49', 'trang=0', 'gia_tu=abc', 'chi_con_hang=co', 'ma_danh_muc=x']) {
+  for (const q of ['gia_tu=5000&gia_den=1000', 'sap_xep=lung_tung', 'moi_trang=49', 'trang=0', 'gia_tu=abc', 'chi_con_hang=co', 'ma_danh_muc=x', 'ma_danh_muc=1,x', 'ma_danh_muc=1,,2', 'ma_danh_muc=0,2']) {
     const r = await get(`/api/cong-khai/san-pham?${q}`);
     assert.equal(r.status, 400, q);
   }

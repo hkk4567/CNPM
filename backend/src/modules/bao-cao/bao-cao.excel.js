@@ -1,140 +1,176 @@
 // bao-cao – dựng file Excel (.xlsx) từ số liệu báo cáo. Hàm THUẦN (không đụng CSDL) nên test được không cần MySQL.
 // Mỗi tab báo cáo = một sheet. Dòng "Tổng" dùng công thức SUM để file vẫn tự tính lại khi người dùng sửa số.
+// Số liệu, tiêu đề và cột lấy từ bao-cao.bang.js (cùng nguồn với PDF); mỗi ô công thức còn mang sẵn kết quả (result) = đúng số trong bảng đó.
 const ExcelJS = require('exceljs');
+const { dungBang, tomTat, nhanKy, nhanKhoang, TEN_NHOM } = require('./bao-cao.bang');
 
 const FONT = 'Arial';
-const PHUONG_THUC = { tien_mat: 'Tiền mặt', chuyen_khoan: 'Chuyển khoản', vi: 'Ví điện tử' };
-const TIEN = '#,##0'; // đơn vị đồng, số nguyên
-const SO = '#,##0';
+const DANG = { so: '#,##0', tien: '#,##0', tien_am: '#,##0;[Red]-#,##0', phan_tram: '0.0%' };
+const DAU_DONG = 5; // dòng tiêu đề cột; dữ liệu bắt đầu từ dòng 6
+// Bảng màu (cùng tông nâu với PDF)
+const M = { dau: 'FF5B3A29', dauNhat: 'FF7A5240', chuDau: 'FFEADFD6', soLe: 'FFF7F2EE', tong: 'FFEFE6DF', ke: 'FFE3D9D1', phu: 'FF6B6B6B' };
+const nen = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+const VIEN_MANH = { style: 'hair', color: { argb: M.ke } };
+const XUAT_LUC = () => `Xuất lúc ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`;
 
-// Nhãn kỳ đọc được: giống web (utils/format.js nhanKyDai). Tuần = ngày thứ Hai đầu tuần.
-const ddmm = s => `${s.slice(8, 10)}/${s.slice(5, 7)}`;
-const congNgay = (s, n) => { const d = new Date(`${s}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-function nhanKy(ky, nhom) {
-  if (nhom === 'quy') return `Quý ${ky.slice(6)}/${ky.slice(0, 4)}`;
-  if (nhom === 'thang') return `Tháng ${ky.slice(5, 7)}/${ky.slice(0, 4)}`;
-  if (nhom === 'tuan') return `Tuần ${ddmm(ky)} – ${ddmm(congNgay(ky, 6))}/${congNgay(ky, 6).slice(0, 4)}`;
-  return `${ddmm(ky)}/${ky.slice(0, 4)}`;
+// Dải tiêu đề 3 dòng + dòng đệm: dòng 1 tiêu đề lớn trên nền nâu, dòng 2 khoảng ngày + ghi chú, dòng 3 giờ xuất. Nội dung từng dòng giữ nguyên như trước.
+function veDaiTieuDe(ws, n, tieuDe, dong2, hep = false) {
+  const dong = [[1, tieuDe, { size: 16, bold: true, color: { argb: 'FFFFFFFF' } }, 32], [2, dong2, { size: 10, color: { argb: M.chuDau } }, 20], [3, XUAT_LUC(), { size: 9, color: { argb: M.chuDau } }, 18]];
+  for (const [h, noiDung, font, cao] of dong) {
+    if (n > 1) ws.mergeCells(h, 1, h, n);
+    for (let c = 1; c <= n; c++) ws.getCell(h, c).fill = nen(M.dau);
+    const o = ws.getCell(h, 1);
+    o.value = noiDung; o.font = { name: FONT, ...font };
+    o.alignment = { vertical: 'middle', horizontal: 'left', indent: 1, wrapText: h === 2 };
+    ws.getRow(h).height = h === 2 && hep ? 34 : cao;   // sheet hẹp: ghi chú dài xuống 2 dòng thay vì bị cắt
+  }
+  ws.getRow(4).height = 10;
 }
-const TEN_NHOM = { ngay: 'Ngày', tuan: 'Tuần', thang: 'Tháng', quy: 'Quý' };
 
-const nhanKhoang = ({ tu_ngay, den_ngay }) => {
-  const d = s => s.split('-').reverse().join('/');
-  if (tu_ngay && den_ngay) return `Từ ${d(tu_ngay)} đến ${d(den_ngay)}`;
-  if (tu_ngay) return `Từ ${d(tu_ngay)} trở đi`;
-  if (den_ngay) return `Đến hết ${d(den_ngay)}`;
-  return 'Tất cả thời gian';
+function thietLapIn(ws, tieuDeDong) {
+  ws.pageSetup = { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true, margins: { left: 0.5, right: 0.5, top: 0.6, bottom: 0.7, header: 0.3, footer: 0.3 } };
+  if (tieuDeDong) ws.pageSetup.printTitlesRow = `${tieuDeDong}:${tieuDeDong}`;
+  ws.headerFooter.oddFooter = '&L&8Báo cáo quán cà phê&R&8Trang &P/&N';
+}
+
+// Công thức Excel cho các cột tính, theo mã bảng -> { chỉ số cột: (h) => công thức của dòng h }. Cột không có ở đây = giá trị thẳng.
+const chiaCong = h => `IF(B${h}=0,0,C${h}/B${h})`;
+const CONG_THUC = {
+  'doanh-thu': { 3: chiaCong },
+  'nhan-vien': { 3: chiaCong },
+  'san-pham': { 0: () => 'ROW()-5' },
+  'khach-hang': { 0: () => 'ROW()-5' },
+  'danh-muc': { 2: (h, n) => `IF(SUM(B$6:B$${5 + n})=0,0,B${h}/SUM(B$6:B$${5 + n}))` },
+  'chi-phi': { 3: h => `B${h}-C${h}` },
 };
 
-// cot: [{ tieuDe, khoa, rong, dang?: số|chữ, tong?: true }]. Trả về sheet đã dựng.
-function themSheet(wb, { ten, tieuDe, loc, ghiChu, cot, dong }) {
-  const ws = wb.addWorksheet(ten, { views: [{ state: 'frozen', ySplit: 5 }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
-  const n = cot.length;
-  ws.mergeCells(1, 1, 1, n); ws.getCell(1, 1).value = tieuDe; ws.getCell(1, 1).font = { name: FONT, size: 14, bold: true };
-  ws.mergeCells(2, 1, 2, n); ws.getCell(2, 1).value = `${nhanKhoang(loc)}. ${ghiChu}`; ws.getCell(2, 1).font = { name: FONT, size: 10, italic: true, color: { argb: 'FF555555' } };
-  ws.mergeCells(3, 1, 3, n); ws.getCell(3, 1).value = `Xuất lúc ${new Date().toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' })}`; ws.getCell(3, 1).font = { name: FONT, size: 9, color: { argb: 'FF777777' } };
+function themSheet(wb, ten, b, loc) {
+  const ws = wb.addWorksheet(ten, { views: [{ state: 'frozen', ySplit: 5, showGridLines: false }], properties: { tabColor: { argb: M.dauNhat } } });
+  thietLapIn(ws, DAU_DONG);
+  const cot = b.cot; const n = cot.length;
+  const ct = CONG_THUC[b.ma] || {};
+  const canLe = c => (c.kieu === 'chu' ? 'left' : c.can === 'giua' ? 'center' : 'right');
+  veDaiTieuDe(ws, n, b.tieuDe, `${nhanKhoang(loc)}. ${b.ghiChu}`, cot.reduce((t, c) => t + c.rong + 3, 0) < 95);
 
-  const dauDong = 5;
+  ws.getRow(DAU_DONG).height = 26;
   cot.forEach((c, i) => {
-    ws.getColumn(i + 1).width = c.rong;
-    const o = ws.getCell(dauDong, i + 1);
+    ws.getColumn(i + 1).width = c.rong + 3;
+    const o = ws.getCell(DAU_DONG, i + 1);
     o.value = c.tieuDe;
     o.font = { name: FONT, bold: true, color: { argb: 'FFFFFFFF' } };
-    o.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF5B3A29' } };
-    o.alignment = { horizontal: c.dang ? 'right' : 'left', vertical: 'middle', wrapText: true };
+    o.fill = nen(M.dauNhat);
+    o.alignment = { horizontal: canLe(c), vertical: 'middle', wrapText: true, indent: c.can === 'giua' ? 0 : 1 };
   });
-  dong.forEach((r, j) => cot.forEach((c, i) => {
-    const o = ws.getCell(dauDong + 1 + j, i + 1);
-    o.value = c.giaTri(r, dauDong + 1 + j);              // công thức (chuỗi bắt đầu '=') hoặc giá trị
-    o.font = { name: FONT };
-    if (c.dang) { o.numFmt = c.dang; o.alignment = { horizontal: 'right' }; }
-  }));
-  const cuoi = dauDong + dong.length;
-  if (dong.length && cot.some(c => c.tong)) {
+  b.dong.forEach((r, j) => {
+    const h = DAU_DONG + 1 + j;
+    ws.getRow(h).height = 21;
+    cot.forEach((c, i) => {
+      const o = ws.getCell(h, i + 1);
+      o.value = ct[i] ? { formula: ct[i](h, b.dong.length), result: r[i] } : r[i];   // công thức + kết quả đệm = số trong bảng
+      o.font = { name: FONT, size: 10 };
+      o.border = { bottom: VIEN_MANH };
+      if (j % 2) o.fill = nen(M.soLe);                                              // hàng xen kẽ
+      o.alignment = { horizontal: canLe(c), vertical: 'middle', indent: c.can === 'giua' ? 0 : 1 };
+      if (c.kieu !== 'chu') o.numFmt = DANG[c.kieu];
+    });
+  });
+  const cuoi = DAU_DONG + b.dong.length;
+  if (b.tong) {
     const hang = cuoi + 1;
+    ws.getRow(hang).height = 24;
     cot.forEach((c, i) => {
       const o = ws.getCell(hang, i + 1);
-      o.font = { name: FONT, bold: true };
-      o.border = { top: { style: 'thin' } };
-      if (i === 0) o.value = 'Tổng';
-      else if (c.tong === true) { const L = ws.getColumn(i + 1).letter; o.value = { formula: `SUM(${L}${dauDong + 1}:${L}${cuoi})` }; o.numFmt = c.dang; o.alignment = { horizontal: 'right' }; }
-      else if (typeof c.tong === 'function') { o.value = { formula: c.tong(hang) }; o.numFmt = c.dang; o.alignment = { horizontal: 'right' }; }
+      o.font = { name: FONT, size: 10, bold: true };
+      o.fill = nen(M.tong);
+      o.border = { top: { style: 'medium', color: { argb: M.dau } }, bottom: { style: 'thin', color: { argb: M.dau } } };
+      o.alignment = { horizontal: canLe(c), vertical: 'middle', indent: c.can === 'giua' ? 0 : 1 };
+      if (b.tong[i] === 'Tổng') o.value = 'Tổng';
+      else if (c.tong) {
+        const L = ws.getColumn(i + 1).letter;
+        const formula = c.tong === 'sum' ? `SUM(${L}${DAU_DONG + 1}:${L}${cuoi})` : chiaCong(hang);
+        o.value = { formula, result: b.tong[i] }; o.numFmt = DANG[c.kieu];
+      }
     });
   }
-  if (!dong.length) { ws.mergeCells(dauDong + 1, 1, dauDong + 1, n); ws.getCell(dauDong + 1, 1).value = 'Không có dữ liệu trong khoảng này.'; ws.getCell(dauDong + 1, 1).font = { name: FONT, italic: true }; }
+  if (!b.dong.length) {
+    ws.mergeCells(DAU_DONG + 1, 1, DAU_DONG + 1, n);
+    const o = ws.getCell(DAU_DONG + 1, 1);
+    o.value = 'Không có dữ liệu trong khoảng này.'; o.font = { name: FONT, italic: true, color: { argb: M.phu } };
+    o.fill = nen(M.soLe); o.alignment = { vertical: 'middle', indent: 1 }; ws.getRow(DAU_DONG + 1).height = 24;
+  }
   return ws;
 }
 
-const chia = (a, b, r) => ({ formula: `IF(${b}${r}=0,0,${a}${r}/${b}${r})` });
+// Tên sheet theo mã bảng (tên sheet Excel ≤ 31 ký tự, không có ký tự cấm)
+const TEN_SHEET = { 'doanh-thu': 'Doanh thu', 'san-pham': 'Sản phẩm', 'danh-muc': 'Theo danh mục', 'thanh-toan': 'Thanh toán', 'chi-phi': 'Chi phí & doanh thu', 'nhan-vien': 'Theo nhân viên', 'khach-hang': 'Khách hàng' };
+
+// Sheet "Tổng quan" (đứng đầu file): 5 chỉ tiêu chính + mục lục có liên kết tới từng sheet.
+// Các chỉ tiêu là công thức trỏ vào dòng Tổng của sheet tương ứng (sửa số ở đó thì tổng quan tự cập nhật); mỗi ô mang sẵn kết quả (result) lấy từ tomTat.
+function themTongQuan(wb, bang, loc) {
+  const ws = wb.addWorksheet('Tổng quan', { views: [{ showGridLines: false }], properties: { tabColor: { argb: M.dau } } });
+  thietLapIn(ws, null);
+  ws.getColumn(1).width = 46; ws.getColumn(2).width = 24; ws.getColumn(3).width = 62;
+  const nhom = loc.nhom || 'ngay';
+  veDaiTieuDe(ws, 3, 'BÁO CÁO QUÁN CÀ PHÊ', `${nhanKhoang(loc)}  ·  Gom theo ${TEN_NHOM[nhom].toLowerCase()}  ·  Top ${loc.top || 10}`);
+
+  const tt = tomTat(bang);
+  const hangTong = ma => { const b = bang.find(x => x.ma === ma); return b && b.tong ? DAU_DONG + b.dong.length + 1 : null; };
+  const rDt = hangTong('doanh-thu'); const rCp = hangTong('chi-phi');
+  const tham = (ten, hang, cotCai, giaTri) => (hang ? { formula: `'${ten}'!${cotCai}${hang}`, result: giaTri } : giaTri);
+  const sdt = TEN_SHEET['doanh-thu']; const scp = TEN_SHEET['chi-phi'];
+
+  const tieu = ws.getRow(5); tieu.height = 26;
+  ['Chỉ tiêu', 'Giá trị', 'Ghi chú'].forEach((t, i) => {
+    const o = ws.getCell(5, i + 1); o.value = t; o.font = { name: FONT, bold: true, color: { argb: 'FFFFFFFF' } }; o.fill = nen(M.dauNhat);
+    o.alignment = { vertical: 'middle', horizontal: i === 1 ? 'right' : 'left', indent: i === 1 ? 0 : 1 };
+  });
+  const dong = [
+    ['Doanh thu (đồng)', tham(sdt, rDt, 'C', tt.doanh_thu), '#,##0', 'Hóa đơn đã thanh toán trong khoảng đã chọn'],
+    ['Số đơn đã thanh toán', tham(sdt, rDt, 'B', tt.so_don), '#,##0', ''],
+    ['Trung bình mỗi đơn (đồng)', { formula: 'IF(B7=0,0,B6/B7)', result: tt.trung_binh }, '#,##0', 'Doanh thu chia số đơn'],
+    ['Chi phí nhập hàng (đồng)', tham(scp, rCp, 'C', tt.chi_phi), '#,##0', ''],
+    ['Chênh lệch (đồng)', { formula: 'B6-B9', result: tt.chenh_lech }, '#,##0;[Red]-#,##0', 'Doanh thu − chi phí nhập hàng'],
+  ];
+  dong.forEach(([nhan, gt, dang, ghi], j) => {
+    const h = 6 + j; ws.getRow(h).height = 24;
+    const cells = [ws.getCell(h, 1), ws.getCell(h, 2), ws.getCell(h, 3)];
+    cells[0].value = nhan; cells[1].value = gt; cells[1].numFmt = dang; cells[2].value = ghi;
+    cells.forEach((o, i) => {
+      o.font = { name: FONT, size: i === 1 ? 12 : 10, bold: i === 1, color: i === 2 ? { argb: M.phu } : undefined };
+      o.border = { bottom: VIEN_MANH }; if (j % 2) o.fill = nen(M.soLe);
+      o.alignment = { vertical: 'middle', horizontal: i === 1 ? 'right' : 'left', indent: i === 1 ? 0 : 1 };
+    });
+  });
+
+  const mucLuc = 12;
+  ws.getRow(mucLuc).height = 26;
+  ['Các bảng trong file', 'Sheet', 'Nội dung'].forEach((t, i) => {
+    const o = ws.getCell(mucLuc, i + 1); o.value = t; o.font = { name: FONT, bold: true, color: { argb: 'FFFFFFFF' } }; o.fill = nen(M.dauNhat);
+    o.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  });
+  bang.forEach((b, k) => {
+    const h = mucLuc + 1 + k; ws.getRow(h).height = 21;
+    const ten = TEN_SHEET[b.ma];
+    ws.getCell(h, 1).value = `${k + 1}. ${b.tieuDe}`;
+    ws.getCell(h, 2).value = { text: ten, hyperlink: `#'${ten}'!A1` };
+    ws.getCell(h, 3).value = b.ghiChu;
+    [1, 2, 3].forEach(c => {
+      const o = ws.getCell(h, c);
+      o.font = { name: FONT, size: 10, color: c === 2 ? { argb: 'FF1F5FA8' } : c === 3 ? { argb: M.phu } : undefined, underline: c === 2 };
+      o.border = { bottom: VIEN_MANH }; if (k % 2) o.fill = nen(M.soLe);
+      o.alignment = { vertical: 'middle', horizontal: 'left', indent: 1, wrapText: c === 3 };
+    });
+  });
+  return ws;
+}
 
 // du_lieu: { doanhThu, banChay, danhMuc, phuongThuc, chiPhi, nhanVien, khachHang } (kết quả service); loc: { tu_ngay, den_ngay, nhom, top }
 function dungWorkbook(du_lieu, loc) {
-  const nhom = loc.nhom || 'ngay';
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Hệ thống quản lý quán cà phê'; wb.created = new Date();
-
-  themSheet(wb, {
-    ten: 'Doanh thu', tieuDe: `Doanh thu theo ${TEN_NHOM[nhom].toLowerCase()}`, loc, ghiChu: 'Chỉ tính hóa đơn đã thanh toán, theo ngày thanh toán. Đơn vị: đồng.',
-    cot: [
-      { tieuDe: TEN_NHOM[nhom], rong: 26, giaTri: r => nhanKy(r.ky, nhom) },
-      { tieuDe: 'Số đơn', rong: 12, dang: SO, tong: true, giaTri: r => r.so_don },
-      { tieuDe: 'Doanh thu', rong: 18, dang: TIEN, tong: true, giaTri: r => r.doanh_thu },
-      { tieuDe: 'Trung bình mỗi đơn', rong: 20, dang: TIEN, tong: h => `IF(B${h}=0,0,C${h}/B${h})`, giaTri: (r, h) => chia('C', 'B', h) },
-    ], dong: du_lieu.doanhThu,
-  });
-  themSheet(wb, {
-    ten: 'Sản phẩm', tieuDe: `Top ${loc.top || 10} sản phẩm bán chạy`, loc, ghiChu: 'Xếp theo số lượng bán. Doanh thu đã trừ giảm giá.',
-    cot: [
-      { tieuDe: 'Hạng', rong: 8, dang: SO, giaTri: (r, h) => ({ formula: `ROW()-5` }) },
-      { tieuDe: 'Sản phẩm', rong: 34, giaTri: r => r.ten_san_pham },
-      { tieuDe: 'Số lượng', rong: 12, dang: SO, tong: true, giaTri: r => r.so_luong },
-      { tieuDe: 'Doanh thu', rong: 18, dang: TIEN, tong: true, giaTri: r => r.doanh_thu },
-    ], dong: du_lieu.banChay,
-  });
-  themSheet(wb, {
-    ten: 'Theo danh mục', tieuDe: 'Doanh thu theo danh mục', loc, ghiChu: 'Doanh thu tính từ từng dòng món (số lượng × đơn giá − giảm giá).',
-    cot: [
-      { tieuDe: 'Danh mục', rong: 30, giaTri: r => r.ten_danh_muc },
-      { tieuDe: 'Doanh thu', rong: 18, dang: TIEN, tong: true, giaTri: r => r.doanh_thu },
-      { tieuDe: 'Tỷ lệ', rong: 12, dang: '0.0%', tong: true, giaTri: (r, h) => ({ formula: `IF(SUM(B$6:B$${5 + du_lieu.danhMuc.length})=0,0,B${h}/SUM(B$6:B$${5 + du_lieu.danhMuc.length}))` }) },
-    ], dong: du_lieu.danhMuc,
-  });
-  themSheet(wb, {
-    ten: 'Thanh toán', tieuDe: 'Doanh thu theo phương thức thanh toán', loc, ghiChu: 'Hóa đơn cũ chưa ghi phương thức được tính là tiền mặt.',
-    cot: [
-      { tieuDe: 'Phương thức', rong: 24, giaTri: r => PHUONG_THUC[r.phuong_thuc] || r.phuong_thuc },
-      { tieuDe: 'Số đơn', rong: 12, dang: SO, tong: true, giaTri: r => r.so_don },
-      { tieuDe: 'Tổng tiền', rong: 18, dang: TIEN, tong: true, giaTri: r => r.tong_tien },
-    ], dong: du_lieu.phuongThuc,
-  });
-  themSheet(wb, {
-    ten: 'Chi phí & doanh thu', tieuDe: `Chi phí nhập và doanh thu theo ${TEN_NHOM[nhom].toLowerCase()}`, loc, ghiChu: 'Chênh lệch = doanh thu − chi phí nhập hàng.',
-    cot: [
-      { tieuDe: TEN_NHOM[nhom], rong: 26, giaTri: r => nhanKy(r.ky, nhom) },
-      { tieuDe: 'Doanh thu', rong: 18, dang: TIEN, tong: true, giaTri: r => r.doanh_thu },
-      { tieuDe: 'Chi phí nhập', rong: 18, dang: TIEN, tong: true, giaTri: r => r.chi_phi_nhap },
-      { tieuDe: 'Chênh lệch', rong: 18, dang: '#,##0;[Red]-#,##0', tong: true, giaTri: (r, h) => ({ formula: `B${h}-C${h}` }) },
-    ], dong: du_lieu.chiPhi,
-  });
-  themSheet(wb, {
-    ten: 'Theo nhân viên', tieuDe: 'Doanh thu theo nhân viên', loc, ghiChu: 'Doanh thu tính cho nhân viên nhập order của hóa đơn.',
-    cot: [
-      { tieuDe: 'Nhân viên', rong: 30, giaTri: r => r.ho_ten },
-      { tieuDe: 'Số đơn', rong: 12, dang: SO, tong: true, giaTri: r => r.so_don },
-      { tieuDe: 'Doanh thu', rong: 18, dang: TIEN, tong: true, giaTri: r => r.doanh_thu },
-      { tieuDe: 'Trung bình mỗi đơn', rong: 20, dang: TIEN, tong: h => `IF(B${h}=0,0,C${h}/B${h})`, giaTri: (r, h) => chia('C', 'B', h) },
-    ], dong: du_lieu.nhanVien,
-  });
-  themSheet(wb, {
-    ten: 'Khách hàng', tieuDe: `Top ${loc.top || 10} khách hàng theo tổng chi tiêu`, loc, ghiChu: 'Khách vãng lai (không có số điện thoại) không được tính.',
-    cot: [
-      { tieuDe: 'Hạng', rong: 8, dang: SO, giaTri: () => ({ formula: 'ROW()-5' }) },
-      { tieuDe: 'Khách hàng', rong: 28, giaTri: r => r.ten },
-      { tieuDe: 'Số điện thoại', rong: 16, giaTri: r => r.so_dien_thoai },
-      { tieuDe: 'Số đơn', rong: 12, dang: SO, tong: true, giaTri: r => r.so_don },
-      { tieuDe: 'Tổng chi tiêu', rong: 18, dang: TIEN, tong: true, giaTri: r => r.tong_chi_tieu },
-    ], dong: du_lieu.khachHang,
-  });
+  const bang = dungBang(du_lieu, loc);
+  themTongQuan(wb, bang, loc);
+  for (const b of bang) themSheet(wb, TEN_SHEET[b.ma], b, loc);
   return wb;
 }
 

@@ -54,16 +54,18 @@ export const dauThangNay = () => `${homNay().slice(0, 8)}01`;
 
 // Nhãn kỳ: ngày 'YYYY-MM-DD' -> 13/10; tuần (thứ Hai) -> 13/10; tháng 'YYYY-MM' -> 10/2026
 // kỳ quý có dạng 'YYYY-Qn' (n = 1..4)
-export const TEN_NHOM_KY = { ngay: 'Ngày', tuan: 'Tuần', thang: 'Tháng', quy: 'Quý' };
-export const nhanKy = (ky, nhom) => (nhom === 'quy' ? `Q${ky.slice(6)}/${ky.slice(0, 4)}` : nhom === 'thang' ? `${ky.slice(5, 7)}/${ky.slice(0, 4)}` : ngayNganGon(ky));
-export const nhanKyDai = (ky, nhom) => (nhom === 'quy' ? `Quý ${ky.slice(6)}/${ky.slice(0, 4)}` : nhom === 'thang' ? `Tháng ${nhanKy(ky, nhom)}` : nhom === 'tuan' ? `Tuần ${ngayNganGon(ky)} – ${ngayNganGon(congNgay(ky, 6))}` : `${ngayNganGon(ky)}/${ky.slice(0, 4)}`);
-export const kyHienTai = nhom => (nhom === 'quy' ? `${homNay().slice(0, 4)}-Q${Math.ceil(Number(homNay().slice(5, 7)) / 3)}` : nhom === 'thang' ? homNay().slice(0, 7) : nhom === 'tuan' ? thuHaiCua(homNay()) : homNay());
+export const TEN_NHOM_KY = { ngay: 'Ngày', tuan: 'Tuần', thang: 'Tháng', quy: 'Quý', nam: 'Năm' };
+export const nhanKy = (ky, nhom) => (nhom === 'nam' ? ky : nhom === 'quy' ? `Q${ky.slice(6)}/${ky.slice(0, 4)}` : nhom === 'thang' ? `${ky.slice(5, 7)}/${ky.slice(0, 4)}` : ngayNganGon(ky));
+export const nhanKyDai = (ky, nhom) => (nhom === 'nam' ? `Năm ${ky}` : nhom === 'quy' ? `Quý ${ky.slice(6)}/${ky.slice(0, 4)}` : nhom === 'thang' ? `Tháng ${nhanKy(ky, nhom)}` : nhom === 'tuan' ? `Tuần ${ngayNganGon(ky)} – ${ngayNganGon(congNgay(ky, 6))}` : `${ngayNganGon(ky)}/${ky.slice(0, 4)}`);
+export const kyHienTai = nhom => (nhom === 'nam' ? homNay().slice(0, 4) : nhom === 'quy' ? `${homNay().slice(0, 4)}-Q${Math.ceil(Number(homNay().slice(5, 7)) / 3)}` : nhom === 'thang' ? homNay().slice(0, 7) : nhom === 'tuan' ? thuHaiCua(homNay()) : homNay());
 
 // Danh sách đủ các kỳ từ tu đến den (API chỉ trả kỳ có dữ liệu; điền kỳ trống = 0 để trục thời gian không bị khuyết). null nếu thiếu ngày hoặc quá dài.
 export const dayDuKy = (nhom, tu, den, toiDa = 120) => {
   if (!tu || !den || tu > den) return null;
   const ds = [];
-  if (nhom === 'quy') {
+  if (nhom === 'nam') {
+    for (let y = Number(tu.slice(0, 4)); y <= Number(den.slice(0, 4)); y++) { ds.push(String(y)); if (ds.length > toiDa) return null; }
+  } else if (nhom === 'quy') {
     let y = Number(tu.slice(0, 4)); let q = Math.ceil(Number(tu.slice(5, 7)) / 3); const y2 = Number(den.slice(0, 4)); const q2 = Math.ceil(Number(den.slice(5, 7)) / 3);
     while (y < y2 || (y === y2 && q <= q2)) { ds.push(`${y}-Q${q}`); if (++q > 4) { q = 1; y++; } if (ds.length > toiDa) return null; }
   } else if (nhom === 'thang') {

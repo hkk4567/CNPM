@@ -107,7 +107,7 @@ test('validate: ngày sai định dạng/không tồn tại, tu_ngay sau den_nga
   }
 });
 test('validate: nhom và top', async () => {
-  for (const q of ['nhom=nam', 'nhom=', 'nhom=NGAY']) {
+  for (const q of ['nhom=nguoi', 'nhom=', 'nhom=NGAY', 'nhom=NAM']) {
     assert.equal((await goi(`/api/bao-cao/doanh-thu?${q}`)).status, 400, q);
     assert.equal((await goi(`/api/bao-cao/chi-phi-vs-doanh-thu?${q}`)).status, 400, q);
   }
@@ -150,6 +150,10 @@ test('BC-01 và BC-05 theo quý (ky = YYYY-Qn): tháng 3 thuộc Q1, tháng 4 sa
     { ky: '2031-Q2', doanh_thu: 30000, chi_phi_nhap: 0, chenh_lech: 30000 },
   ]);
   assert.equal((await goi(`/api/bao-cao/doanh-thu?nhom=QUY&${khung}`)).status, 400, 'viết hoa vẫn bị từ chối như các nhóm khác');
+});
+test('BC-01 và BC-05 theo năm (ky = YYYY): cộng đúng cả năm, chênh lệch = doanh thu − chi phí nhập', async () => {
+  assert.deepEqual(du(await goi(`/api/bao-cao/doanh-thu?nhom=nam&${khung}`)), [{ ky: '2031', so_don: 7, doanh_thu: 431000 }]);
+  assert.deepEqual(du(await goi(`/api/bao-cao/chi-phi-vs-doanh-thu?nhom=nam&${khung}`)), [{ ky: '2031', doanh_thu: 431000, chi_phi_nhap: 85000.75, chenh_lech: 345999.25 }]);
 });
 test('BC-01 biên ngày: den_ngay gồm cả 23:59:59, tu_ngay gồm 00:00:00', async () => {
   assert.deepEqual(du(await goi(`/api/bao-cao/doanh-thu?tu_ngay=${ngay(0)}&den_ngay=${ngay(0)}`)), [{ ky: ngay(0), so_don: 2, doanh_thu: 169000 }]);

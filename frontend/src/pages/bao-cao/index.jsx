@@ -2,7 +2,7 @@
 // Bộ lọc nằm ở đây (không ở từng tab) nên đổi tab vẫn giữ nguyên khoảng ngày. Bộ lọc thời gian là BoLocThoiGian DÙNG CHUNG với trang Hóa đơn (mặc định năm hiện hành).
 import { useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
-import { xuatExcel } from '../../api/bao-cao.api.js';
+import { xuatExcel, xuatPdf } from '../../api/bao-cao.api.js';
 import { luuBlob } from '../../utils/tai-xuong.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 import { NoiDungTab, VienTab } from '../../components/TabAn.jsx';
@@ -38,10 +38,10 @@ export default function BaoCao() {
   const loc = { tu_ngay: kh.tu_ngay, den_ngay: kh.den_ngay, nhom: ap.nhom, top: ap.top };
   const { Tab } = hienTai;
 
-  // Xuất Excel theo bộ lọc ĐÃ ÁP (đúng số đang xem), gồm đủ 7 báo cáo. Tab có bộ lọc riêng (Sản phẩm) tự truyền khoảng của nó.
-  async function xuat(locXuat = loc) {
-    setDangXuat(true); setLoiXuat(null);
-    try { const { blob, tenFile } = await xuatExcel(locXuat); luuBlob(blob, tenFile); }
+  // Xuất Excel hoặc PDF theo bộ lọc ĐÃ ÁP (đúng số đang xem), gồm đủ 7 báo cáo; hai định dạng cùng một luồng, cùng số liệu. Tab có bộ lọc riêng (Sản phẩm) tự truyền khoảng của nó.
+  async function xuat(locXuat = loc, dinhDang = 'excel') {
+    setDangXuat(dinhDang); setLoiXuat(null);
+    try { const { blob, tenFile } = await (dinhDang === 'pdf' ? xuatPdf : xuatExcel)(locXuat); luuBlob(blob, tenFile); }
     catch (e) { setLoiXuat(thongBaoLoi(e)); }
     finally { setDangXuat(false); }
   }
@@ -61,7 +61,7 @@ export default function BaoCao() {
           <fieldset className="truong" style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className="nhan" style={{ padding: 0, marginBottom: 8 }}>Gom theo</legend>
             <div className="nhom-radio-dong">
-              {[['ngay', 'Ngày'], ['tuan', 'Tuần'], ['thang', 'Tháng'], ['quy', 'Quý']].map(([v, t]) => <label key={v}><input type="radio" name="bc-nhom" value={v} checked={nhap.nhom === v} onChange={dat('nhom')} />{t}</label>)}
+              {[['ngay', 'Ngày'], ['tuan', 'Tuần'], ['thang', 'Tháng'], ['quy', 'Quý'], ['nam', 'Năm']].map(([v, t]) => <label key={v}><input type="radio" name="bc-nhom" value={v} checked={nhap.nhom === v} onChange={dat('nhom')} />{t}</label>)}
             </div>
           </fieldset>
         )}
@@ -72,9 +72,10 @@ export default function BaoCao() {
           </div>
         )}
         <button type="submit" className="btn btn-primary" disabled={!!sai}>Xem báo cáo</button>
-        <button type="button" className="btn" onClick={() => xuat()} disabled={dangXuat} title="Tải file Excel gồm cả 7 báo cáo theo bộ lọc đang xem">{dangXuat ? 'Đang xuất…' : 'Xuất Excel'}</button>
+        <button type="button" className="btn" onClick={() => xuat()} disabled={!!dangXuat} title="Tải file Excel gồm cả 7 báo cáo theo bộ lọc đang xem">{dangXuat === 'excel' ? 'Đang xuất…' : 'Xuất Excel'}</button>
+        <button type="button" className="btn" onClick={() => xuat(loc, 'pdf')} disabled={!!dangXuat} title="Tải file PDF (để in) gồm cả 7 báo cáo, cùng số liệu với Excel">{dangXuat === 'pdf' ? 'Đang xuất…' : 'Xuất PDF'}</button>
       </form>}
-      {loiXuat && <div className="banner banner-loi" role="alert"><span>Không xuất được Excel: {loiXuat}</span></div>}
+      {loiXuat && <div className="banner banner-loi" role="alert"><span>Không xuất được file: {loiXuat}</span></div>}
       {!hienTai.rieng && sai && <div className="banner banner-loi" role="alert">“Từ ngày” đang sau “Đến ngày”.</div>}
       {!hienTai.rieng && <p className="goi-y" style={{ marginTop: -8 }}>Đang xem: {kh.nhan}. Khoảng tự chọn để trống một hoặc cả hai ngày = không giới hạn đầu đó.</p>}
 

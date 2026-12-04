@@ -935,3 +935,31 @@ Lỗi sót: lần trước chỉ chặn việc NHẬN đơn, nên acc 1 nhận x
 - Quý/Năm: bảng 3 : biểu đồ 2 cạnh nhau; Tháng (12 cột): bảng trên, biểu đồ dưới (chữ 13px cho vừa 1360px).
 - "Xuất Excel" ở tab này xuất đúng khoảng năm đang xem.
 - Lưu ý: kiểm tra smoke "rê/focus cột hôm nay… 1.750.000đ" (có từ trước) sẽ fail nếu chạy vào ngày 1–3 của tháng.
+
+
+## Trang khách › Sản phẩm: tìm/lọc NHIỀU loại sản phẩm cùng lúc
+- Giao diện (`frontend/src/pages/cong-khai/SanPham.jsx`): các nút danh mục nay bấm để bật/tắt, chọn được nhiều loại (vd Cà phê + Trà). "Tất cả" = bỏ chọn hết. Dòng kết quả ghi "N sản phẩm trong Cà phê, Trà". Kết hợp được với từ khóa, khoảng giá, còn hàng, giảm giá, sắp xếp, phân trang.
+- Địa chỉ trang: `?dm=1,3` (link cũ `?dm=3` và link từ trang chi tiết vẫn đúng).
+- API `GET /api/cong-khai/san-pham?ma_danh_muc=1,3` (cũng nhận lặp tham số `ma_danh_muc=1&ma_danh_muc=3`); khớp món thuộc BẤT KỲ loại nào đã chọn. Mã trùng được gộp, tối đa 30 mã; `x`, `1,,2`, `0` -> 400. Code: `cong-khai.schema.js` (`nhieuDanhMuc`), `cong-khai.service.js` (`timSanPham`), `api/cong-khai.api.js`.
+- Test: `backend/tests/cong-khai-san-pham-don.test.js` thêm test lọc nhiều loại + 3 ca 400. Đã kiểm: schema (10 ca), `node --check`, `vite build` ok. **Chưa chạy được:** test DB (sandbox không có MySQL) — chạy `cd backend && npm test`.
+
+
+## Hóa đơn (quản lý): tìm kết hợp AND / OR (yêu cầu đồ án mục 5)
+- Màn Hóa đơn thêm ô **"Kết hợp: khớp tất cả (AND) / khớp bất kỳ (OR)"** (cạnh nút Tìm tổng tiền). Áp dụng cho 3 tiêu chí: trạng thái, nhân viên, tổng tiền (> < ≥ ≤). Ví dụ OR: "Đã hủy HOẶC tổng tiền ≥ 100.000". Khoảng thời gian (năm/quý/tháng/tùy chọn) luôn bắt buộc ở cả hai chế độ. Mặc định AND, hành vi cũ không đổi; chỉ 1 tiêu chí thì AND = OR.
+- API: `GET /api/hoa-don?...&ket_hop=or|and` (sai -> 400). `tong_hop` và `tong_so_ban_ghi` tính theo cùng bộ lọc. Code: `hoa-don.schema.js` (`ket_hop`), `hoa-don.repository.js` `danhSach` (gom tiêu chí vào 1 cặp ngoặc rồi nối OR/AND, tham số vẫn truyền bằng dấu ?), `pages/hoa-don/index.jsx`.
+- Test: `backend/tests/hoa-don-khoang-ngay.test.js` thêm 2 test (OR đúng/AND như cũ/OR không phá phạm vi ngày/tong_hop; ket_hop sai -> 400). Đã kiểm: schema, `node --check`, `vite build`. **Chưa chạy được:** test DB (sandbox không có MySQL) — chạy `cd backend && npm test`.
+
+
+## Báo cáo: xuất PDF (yêu cầu đồ án mục 7) — cùng luồng và cùng số liệu với Excel
+- Nút **Xuất PDF** cạnh "Xuất Excel" (cả ở các tab chung lẫn tab Sản phẩm). Cùng bộ lọc ĐÃ ÁP (khoảng ngày, gom theo, top), cùng 7 bảng như 7 sheet Excel; PDF khổ A4 ngang để in, có số trang, tự lặp tiêu đề cột khi sang trang, font DejaVu Sans (in đủ dấu tiếng Việt).
+- API: `GET /api/bao-cao/xuat-pdf?tu_ngay&den_ngay&nhom&top` (admin/quản lý, dùng chung schema `xuatExcel`).
+- **Cách đảm bảo số liệu khớp:** (1) `service.gomDuLieuXuat` là MỘT hàm gom dữ liệu cho cả Excel và PDF (cùng truy vấn, cùng bộ lọc); (2) `bao-cao.bang.js` dựng 7 bảng với MỌI giá trị tính sẵn (hạng, trung bình, tỷ lệ, chênh lệch, dòng Tổng) — PDF in thẳng bảng này, Excel lấy bảng này làm tiêu đề/cột/giá trị và làm kết quả đệm (`result`) của các ô công thức; (3) PDF hiển thị số y như định dạng Excel (`#,##0` làm tròn nửa ra xa số 0, `0.0%`). "Trung bình mỗi đơn" ở dòng Tổng = tổng doanh thu / tổng số đơn (không phải trung bình các trung bình).
+- File: backend `bao-cao.bang.js` (mới), `bao-cao.pdf.js` (mới), `bao-cao.excel.js` (viết lại dùng bảng chung, công thức giữ nguyên), `bao-cao.service/controller/routes.js`, `assets/fonts/` (DejaVuSans + Bold). Thư viện mới: **pdfkit** (`cd backend && npm install`). Frontend: `api/bao-cao.api.js` `xuatPdf`, `pages/bao-cao/index.jsx`, `SanPhamTop.jsx`.
+- Test: `backend/tests/bao-cao-pdf.test.js` (7 test, không cần MySQL: định dạng số, đối chiếu từng ô Excel với bảng PDF, dòng Tổng, PDF hợp lệ/rỗng/nhiều trang, header controller). Đã kiểm: 12/12 (PDF + Excel cũ 5/5), `npm test` frontend 52/52, `vite build` ok; xuất Excel rồi để LibreOffice TỰ TÍNH LẠI mọi công thức (bỏ kết quả đệm): 177/177 ô khớp bảng in PDF; xem trang PDF (tiếng Việt đủ dấu, kẻ bảng, số trang). **Chưa chạy được:** gọi thật qua MySQL/trình duyệt — chạy `cd backend && npm install && npm test`, rồi bấm thử "Xuất PDF" trên máy.
+
+
+## Báo cáo: thu chi / doanh thu gom theo NĂM (yêu cầu đồ án mục 10)
+- Ô "Gom theo" ở tab Doanh thu và tab Chi phí nhập và doanh thu có thêm **Năm** (cạnh Ngày, Tuần, Tháng, Quý). Biểu đồ, bảng, dải số liệu, tiêu đề ("... theo năm") và nhãn ("Năm 2024") đổi theo; năm hiện tại hiển thị mờ + "(chưa hết)" như tháng/quý đang chạy; năm không có dữ liệu = 0; năm lỗ có chênh lệch âm.
+- API: `GET /api/bao-cao/doanh-thu` và `/chi-phi-vs-doanh-thu` nhận `nhom=nam` (kỳ `YYYY`, repository đã có sẵn biểu thức gom năm). `nhom=NAM`/`nhom=nguoi` vẫn bị 400. Xuất Excel và PDF dùng chung bảng số liệu nên cũng gom theo năm, nhãn "Năm 2024".
+- File: backend `bao-cao.schema.js` (nhomEnum), `bao-cao.bang.js` (nhãn/tên nhóm), `bao-cao.repository.js` (chú thích); frontend `utils/format.js`, `pages/bao-cao/index.jsx`, `DoanhThu.jsx`, `ChiPhiDoanhThu.jsx`.
+- Test: `backend/tests/bao-cao.test.js` (nhom=nam có dữ liệu, 400 cho giá trị sai — cần MySQL), `bao-cao-pdf.test.js` (nhãn, tổng, Excel/PDF), `bao-cao-excel.test.js`, `frontend/tests/gom-theo-nam.test.mjs`. Đã kiểm: backend offline 13/13, frontend 55/55, `vite build` ok. **Chưa chạy được:** test DB — chạy `cd backend && npm test`.

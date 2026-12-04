@@ -13,6 +13,8 @@ export const theoNhanVien = loc => http.get('/bao-cao/doanh-thu-theo-nhan-vien',
 
 // Xuất Excel cả 7 báo cáo (một sheet mỗi tab) theo bộ lọc đang áp. Không qua cache: luôn là số liệu mới nhất.
 export const xuatExcel = loc => taiFile('/bao-cao/xuat-excel', loc);
+// Xuất PDF (để in): cùng bộ lọc, cùng dữ liệu và cùng bảng số liệu với Excel nên hai file khớp từng con số.
+export const xuatPdf = loc => taiFile('/bao-cao/xuat-pdf', loc);
 
 // ---- Cache báo cáo ----
 // Báo cáo là truy vấn tổng hợp (SUM/GROUP BY trên nhiều bảng) nặng nhất, và cùng khoảng ngày thường được xem lại khi đổi tab / quay lại.

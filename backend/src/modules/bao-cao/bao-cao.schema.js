@@ -3,7 +3,7 @@ const { z } = require('zod');
 const { truongKhoangNgay, khoangHopLe, thongBaoKhoang } = require('../../utils/loc-ngay');
 
 const so = ten => ({ error: `${ten} phải là số` });
-const nhomEnum = z.enum(['ngay', 'tuan', 'thang', 'quy'], { error: 'nhom phải là ngay, tuan, thang hoặc quy' });
+const nhomEnum = z.enum(['ngay', 'tuan', 'thang', 'quy', 'nam'], { error: 'nhom phải là ngay, tuan, thang, quy hoặc nam' });
 const top = z.coerce.number(so('top')).int(so('top')).min(1, 'top tối thiểu là 1').max(100, 'top tối đa 100');
 
 const khoangNgay = z.object(truongKhoangNgay).refine(khoangHopLe, thongBaoKhoang);

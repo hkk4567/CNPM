@@ -65,7 +65,8 @@ async function timSanPham(q) {
   const gia = tatCa.map(s => s.gia_sau_giam);
   const khoangGia = { min: gia.length ? Math.min(...gia) : 0, max: gia.length ? Math.max(...gia) : 0 };
 
-  let ds = tatCa.filter(s => (!q.ma_danh_muc || s.ma_danh_muc === q.ma_danh_muc)
+  const dmChon = q.ma_danh_muc?.length ? new Set(q.ma_danh_muc) : null;   // chọn nhiều loại: khớp BẤT KỲ loại nào đã chọn
+  let ds = tatCa.filter(s => (!dmChon || dmChon.has(s.ma_danh_muc))
     && (q.gia_tu === undefined || s.gia_sau_giam >= q.gia_tu)
     && (q.gia_den === undefined || s.gia_sau_giam <= q.gia_den)
     && (!q.chi_con_hang || s.con_hang)

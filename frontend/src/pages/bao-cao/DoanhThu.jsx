@@ -6,7 +6,7 @@ import { BangSo, ChiSo, CotChart, MAU, TheBieuDo } from '../../components/BieuDo
 import { TEN_NHOM_KY, dayDuKy, kyHienTai, nhanKy, nhanKyDai, soThuong, tien, tienGon } from '../../utils/format.js';
 import { thongBaoLoi } from '../../utils/loi.js';
 
-const TEN_NHOM = { ngay: 'ngày', tuan: 'tuần', thang: 'tháng', quy: 'quý' };
+const TEN_NHOM = { ngay: 'ngày', tuan: 'tuần', thang: 'tháng', quy: 'quý', nam: 'năm' };
 
 export default function DoanhThu({ loc }) {
   const { nhom } = loc;

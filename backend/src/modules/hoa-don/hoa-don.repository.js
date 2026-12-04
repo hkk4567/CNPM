@@ -84,7 +84,9 @@ async function layHoaDon(ma, conn = pool) {
 // Không có: giữ nguyên hành vi cũ (một ngày, mặc định hôm nay, sắp so_thu_tu tăng dần) cho app điện thoại.
 const TOAN_TU = { gt: '>', lt: '<', gte: '>=', lte: '<=' }; // danh sách trắng: chỉ các ký tự này được nối vào câu SQL
 
-async function danhSach({ ngay, tu_ngay, den_ngay, trang_thai, ma_nhan_vien, toan_tu, so_tien }, { limit, offset }, conn = pool) {
+// ket_hop: 'and' (mặc định) = hóa đơn phải khớp MỌI tiêu chí; 'or' = khớp BẤT KỲ tiêu chí nào trong (trạng thái, nhân viên, tổng tiền).
+// Khoảng ngày/ngày luôn là phạm vi bắt buộc (AND) ở cả hai chế độ; chỉ các tiêu chí tìm kiếm mới đổi theo ket_hop.
+async function danhSach({ ngay, tu_ngay, den_ngay, trang_thai, ma_nhan_vien, toan_tu, so_tien, ket_hop }, { limit, offset }, conn = pool) {
   const dk = [];
   const tham = [];
   const theoKhoang = Boolean(tu_ngay || den_ngay);
@@ -97,9 +99,15 @@ async function danhSach({ ngay, tu_ngay, den_ngay, trang_thai, ma_nhan_vien, toa
   } else {
     dk.push('hd.thoi_gian_tao >= CURDATE() AND hd.thoi_gian_tao < CURDATE() + INTERVAL 1 DAY');
   }
-  if (trang_thai) { dk.push('hd.trang_thai = ?'); tham.push(trang_thai); }
-  if (ma_nhan_vien) { dk.push('hd.ma_nhan_vien = ?'); tham.push(ma_nhan_vien); }
-  if (toan_tu) { dk.push(`hd.tong_tien ${TOAN_TU[toan_tu]} ?`); tham.push(so_tien); } // tìm nâng cao theo tổng tiền
+  const tieuChi = []; const thamTieuChi = [];
+  if (trang_thai) { tieuChi.push('hd.trang_thai = ?'); thamTieuChi.push(trang_thai); }
+  if (ma_nhan_vien) { tieuChi.push('hd.ma_nhan_vien = ?'); thamTieuChi.push(ma_nhan_vien); }
+  if (toan_tu) { tieuChi.push(`hd.tong_tien ${TOAN_TU[toan_tu]} ?`); thamTieuChi.push(so_tien); } // tìm nâng cao theo tổng tiền
+  if (tieuChi.length) {
+    // 'or' chỉ có nghĩa khi có từ 2 tiêu chí; luôn bọc ngoặc để OR không "nuốt" điều kiện ngày
+    dk.push(ket_hop === 'or' ? `(${tieuChi.join(' OR ')})` : tieuChi.join(' AND '));
+    tham.push(...thamTieuChi);
+  }
   const where = `WHERE ${dk.join(' AND ')}`;
 
   const [rows] = await conn.query(

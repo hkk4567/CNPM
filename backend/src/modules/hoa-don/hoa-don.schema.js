@@ -32,6 +32,8 @@ const danhSachQuery = z.object({
   so_tien: z.coerce.number(so('so_tien')).min(0, 'so_tien không được âm').max(9_999_999_999, 'so_tien quá lớn').optional(),
   trang_thai: z.enum(['dang_pha_che', 'da_phuc_vu', 'da_thanh_toan', 'huy'], { error: 'trang_thai không hợp lệ' }).optional(),
   ma_nhan_vien: z.coerce.number(so('ma_nhan_vien')).int(so('ma_nhan_vien')).positive(so('ma_nhan_vien')).optional(),
+  // Cách kết hợp các tiêu chí tìm (trang_thai, ma_nhan_vien, toan_tu+so_tien): and = khớp tất cả (mặc định), or = khớp bất kỳ. Khoảng ngày luôn bắt buộc.
+  ket_hop: z.enum(['and', 'or'], { error: 'ket_hop phải là and hoặc or' }).optional(),
   trang: z.coerce.number(so('trang')).int(so('trang')).min(1, 'trang tối thiểu là 1').optional(),
   moi_trang: z.coerce.number(so('moi_trang')).int(so('moi_trang')).min(1, 'moi_trang tối thiểu là 1').max(200, 'moi_trang tối đa 200').optional(),
 }).refine(q => !(q.ngay && (q.tu_ngay || q.den_ngay)), { error: 'Dùng ngay HOẶC tu_ngay/den_ngay, không dùng cùng lúc' })

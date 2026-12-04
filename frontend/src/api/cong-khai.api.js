@@ -47,8 +47,9 @@ export const datHang = b => goi('POST', '/dat-hang', b);        // { items, ma_c
 
 // ---- trang Sản phẩm / Chi tiết / Đơn hàng ----
 const qs = o => { const p = new URLSearchParams(); Object.entries(o || {}).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '' && v !== false) p.set(k, v === true ? '1' : v); }); const t = p.toString(); return t ? `?${t}` : ''; };
+// ma_danh_muc: 1 mã hoặc chuỗi/mảng nhiều mã ("1,3" hoặc [1,3]) = lọc nhiều loại cùng lúc
 // { tu_khoa, ma_danh_muc, gia_tu, gia_den, chi_con_hang, chi_giam_gia, sap_xep, trang, moi_trang } -> { data, tong_so_ban_ghi, trang, moi_trang, danh_muc, khoang_gia }
-export const timSanPham = q => goi('GET', `/san-pham${qs(q)}`, undefined, true);
+export const timSanPham = q => goi('GET', `/san-pham${qs({ ...q, ma_danh_muc: Array.isArray(q?.ma_danh_muc) ? q.ma_danh_muc.join(',') : q?.ma_danh_muc })}`, undefined, true);
 export const layChiTietSanPham = ma => goi('GET', `/san-pham/${ma}`);        // kèm lien_quan[]
 export const layDonHang = q => goi('GET', `/don-hang${qs(q)}`, undefined, true);   // { trang_thai, trang, moi_trang } (cần đăng nhập)
 export const layChiTietDon = ma => goi('GET', `/don-hang/${ma}`);

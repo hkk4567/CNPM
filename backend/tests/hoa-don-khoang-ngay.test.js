@@ -126,6 +126,26 @@ test('tìm nâng cao theo tổng tiền: > < >= <= (biên đúng), kết hợp v
   assert.deepEqual((await goi(loc('ngay=2033-03-31&toan_tu=gte&so_tien=50000'), 'quanly')).body.data.map(h => h.so_thu_tu), [2]);
 });
 
+test('tìm kết hợp OR: khớp BẤT KỲ tiêu chí; khoảng ngày vẫn bắt buộc; mặc định và ket_hop=and vẫn là AND', async () => {
+  // OR bỏ qua ma_nhan_vien của hàm loc (vì nó cũng là một tiêu chí) nên tự cô lập bằng cách chỉ giữ hóa đơn của nv thử
+  const ma = async q => (await goi(`/api/hoa-don?moi_trang=200&${q}`, 'quanly')).body.data.filter(h => h.ma_nhan_vien === nv).map(h => h.so_thu_tu).sort();
+  const nam = 'tu_ngay=2033-01-01&den_ngay=2033-12-31';
+  assert.deepEqual(await ma(`${nam}&trang_thai=huy&toan_tu=gte&so_tien=100000&ket_hop=or`), [1, 4], 'đã hủy HOẶC >= 100000');
+  assert.deepEqual(await ma(`${nam}&trang_thai=huy&toan_tu=gte&so_tien=100000&ket_hop=and`), [], 'AND: vừa hủy vừa >= 100000 -> rỗng');
+  assert.deepEqual(await ma(`${nam}&trang_thai=huy&toan_tu=gte&so_tien=100000`), [], 'không gửi ket_hop = AND như cũ');
+  assert.deepEqual(await ma(`${nam}&trang_thai=dang_pha_che&toan_tu=lt&so_tien=1000&ket_hop=or`), [3, 4], 'đang pha chế HOẶC < 1000 (hóa đơn 4 có tiền 0)');
+  assert.deepEqual(await ma(`tu_ngay=2033-01-01&den_ngay=2033-03-31&trang_thai=huy&toan_tu=gte&so_tien=50000&ket_hop=or`), [1, 2], 'OR không phá phạm vi ngày: hóa đơn 4 (hủy, tháng 12) bị loại vì ngoài quý 1');
+  assert.deepEqual(await ma(`${nam}&trang_thai=huy&ket_hop=or`), [4], 'chỉ một tiêu chí: OR giống AND');
+  assert.deepEqual(await ma(`${nam}&ket_hop=or`), [1, 2, 3, 4], 'không có tiêu chí nào: giữ nguyên cả khoảng ngày');
+  const r = await goi(`/api/hoa-don?${nam}&trang_thai=huy&toan_tu=gte&so_tien=100000&ket_hop=or&ma_nhan_vien=${nv}`, 'quanly');
+  assert.equal(r.body.tong_so_ban_ghi, r.body.tong_hop.so_hoa_don, 'tong_hop và tổng số bản ghi cùng bộ lọc OR');
+  assert.equal(r.body.tong_hop.da_huy >= 1 && r.body.tong_hop.so_da_thanh_toan >= 1, true, 'tong_hop gồm cả hóa đơn khớp điều kiện huy lẫn điều kiện tiền');
+});
+
+test('ket_hop sai -> 400', async () => {
+  for (const q of ['ket_hop=xor', 'ket_hop=', 'ket_hop=1']) assert.equal((await goi(`/api/hoa-don?tu_ngay=2033-01-01&den_ngay=2033-12-31&${q}`, 'quanly')).status, 400, q);
+});
+
 test('tìm nâng cao tổng tiền: tham số sai -> 400, và không thể chèn SQL qua toan_tu', async () => {
   for (const q of ['toan_tu=gt', 'so_tien=1000', 'toan_tu=eq&so_tien=1', 'toan_tu=>&so_tien=1', "toan_tu=gt;DROP TABLE HoaDon&so_tien=1", 'toan_tu=gt&so_tien=abc', 'toan_tu=gt&so_tien=-5', 'toan_tu=gt&so_tien=99999999999']) {
     assert.equal((await goi(loc(`tu_ngay=2033-01-01&den_ngay=2033-12-31&${encodeURI(q)}`), 'quanly')).status, 400, q);
