@@ -235,7 +235,7 @@ function themDong(ma, { ma_san_pham, so_luong, ghi_chu }, nguoiDung) {
     await ghiDongCoKhuyenMai(ma, [{ ma_san_pham, so_luong, don_gia: sp.gia_ban, ghi_chu }], conn);
     await veDangPhaCheNeuDaPhucVu(ma, hd, conn);
     return { canh_bao_kho };
-  });
+  }, nguoiDung);
 }
 
 // POS-04: đổi số lượng giữ nguyên mức giảm trên mỗi ly ĐÃ CHỤP của dòng (giam_gia = số ly mới x tổng mức giảm mỗi ly; không tính lại theo khuyến mãi hiện tại).
@@ -268,7 +268,7 @@ function suaDong(ma, maChiTiet, { so_luong, ghi_chu, da_lam }, nguoiDung) {
     }
     if (Object.keys(capNhat).length) await repo.suaDong(maChiTiet, capNhat, conn);
     return ketQua;
-  });
+  }, nguoiDung);
 }
 
 // POS-05: xóa cả dòng; da_lam = số ly của dòng đã làm xong (mặc định 0). Không xóa dòng cuối cùng (phải hủy order).
@@ -284,7 +284,7 @@ function xoaDong(ma, maChiTiet, { da_lam } = {}, nguoiDung) {
     if (daLam > dong.so_luong) throw loi.duLieuSai(`da_lam (${daLam}) không được lớn hơn số ly của dòng (${dong.so_luong})`);
     await xuLyKhoKhiBo(hd.trang_thai, [{ ma_san_pham: dong.ma_san_pham, so_luong_bo: dong.so_luong, so_luong_da_lam: daLam }], conn);
     await repo.xoaDong(maChiTiet, conn);
-  });
+  }, nguoiDung);
 }
 
 // POS-07: dang_pha_che -> da_phuc_vu; dang_pha_che/da_phuc_vu -> huy. Thanh toán dùng POS-08. Hóa đơn đã đóng không đổi được.

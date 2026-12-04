@@ -187,9 +187,16 @@ test('BC-02 lọc theo ngày: chỉ tính ly bán trong khoảng', async () => {
 });
 
 test('BC-02 đồng hạng số lượng: doanh thu cao hơn xếp trước dù id sản phẩm lớn hơn', async () => {
-  await hoaDon({ luc: `${ngay(60)} 09:00:00`, nv: D.nv1, dong: [[D.a, 2, 30000, 0], [D.b, 2, 40000, 0]] });
-  const r = du(await goi(`/api/bao-cao/san-pham-ban-chay?tu_ngay=${ngay(60)}&den_ngay=${ngay(60)}`));
-  assert.deepEqual(r.map(x => [x.ma_san_pham, x.so_luong, x.doanh_thu]), [[D.b, 2, 80000], [D.a, 2, 60000]]);
+  const hd = await hoaDon({ luc: `${ngay(60)} 09:00:00`, nv: D.nv1, dong: [[D.a, 2, 30000, 0], [D.b, 2, 40000, 0]] });
+  try {
+    const r = du(await goi(`/api/bao-cao/san-pham-ban-chay?tu_ngay=${ngay(60)}&den_ngay=${ngay(60)}`));
+    assert.deepEqual(r.map(x => [x.ma_san_pham, x.so_luong, x.doanh_thu]), [[D.b, 2, 80000], [D.a, 2, 60000]]);
+  } finally {
+    // ngay(60) = 2031-05-02 nằm trong quý 2/2031: dọn ngay để không làm lệch các test BC-02b theo quý/năm chạy sau.
+    await xoaSnapshot(pool, [hd]);
+    await pool.query('DELETE FROM ChiTietHoaDon WHERE ma_hoa_don = ?', [hd]);
+    await pool.query('DELETE FROM HoaDon WHERE ma_hoa_don = ?', [hd]);
+  }
 });
 
 // ---------- BC-03 ----------
@@ -268,14 +275,22 @@ test('KH-05 top giới hạn số dòng; lọc theo ngày; mặc định 10', as
   assert.deepEqual(du(await goi(`/api/khach-hang/top?tu_ngay=${ngay(0)}&den_ngay=${ngay(1)}`)).map(x => [x.ma_khach_hang, x.tong_chi_tieu]), [[D.k1, 121000], [D.k3, 75000]]);
   // đặt 12 khách vào một ngày riêng để kiểm tra mặc định 10
   const ks = [];
+  const hdTam = [];
   for (let i = 0; i < 12; i++) {
     const k = await ins('INSERT INTO KhachHang (ten_khach_hang, so_dien_thoai) VALUES (?,?)', [`${P}${dot}_m${i}`, `77${dot}${String(i).padStart(2, '0')}`]);
     ks.push(k);
-    await hoaDon({ luc: `${ngay(50)} 10:00:00`, nv: D.nv1, kh: k, dong: [[D.c, 1 + i, 25000, 0]] });
+    hdTam.push(await hoaDon({ luc: `${ngay(50)} 10:00:00`, nv: D.nv1, kh: k, dong: [[D.c, 1 + i, 25000, 0]] }));
   }
-  const r = du(await goi(`/api/khach-hang/top?tu_ngay=${ngay(50)}&den_ngay=${ngay(50)}`));
-  assert.equal(r.length, 10);
-  assert.deepEqual(r.map(x => x.ma_khach_hang), ks.slice().reverse().slice(0, 10));
+  try {
+    const r = du(await goi(`/api/khach-hang/top?tu_ngay=${ngay(50)}&den_ngay=${ngay(50)}`));
+    assert.equal(r.length, 10);
+    assert.deepEqual(r.map(x => x.ma_khach_hang), ks.slice().reverse().slice(0, 10));
+  } finally {
+    // ngay(50) = 2031-04-22 nằm trong quý 2/2031: nếu để lại, 12 hóa đơn này (78 ly, 1.950.000đ) làm lệch các test BC-02b theo quý/năm chạy sau.
+    await xoaSnapshot(pool, hdTam);
+    await pool.query('DELETE FROM ChiTietHoaDon WHERE ma_hoa_don IN (?)', [hdTam]);
+    await pool.query('DELETE FROM HoaDon WHERE ma_hoa_don IN (?)', [hdTam]);
+  }
 });
 
 // ---------- BC-02b: top sản phẩm theo tháng / quý / năm ----------

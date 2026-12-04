@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const request = require('supertest');
 const pool = require('../src/config/db');
 const { taoApp } = require('../src/app');
+const { xoaSnapshot } = require('./_tien-ich-snapshot');
 
 const app = taoApp();
 const SDT = ['0999000555', '0999000666'];
@@ -17,9 +18,16 @@ let sp; let khach;        // token khách
 const nv = t => ({ Authorization: `Bearer ${t}` });
 
 async function donDep() {
-  await pool.query("DELETE c FROM ChiTietHoaDon c JOIN HoaDon h ON h.ma_hoa_don = c.ma_hoa_don JOIN KhachHang k ON k.ma_khach_hang = h.ma_khach_hang WHERE k.ten_khach_hang LIKE 'TEST\\_ON\\_%'");
-  await pool.query("DELETE c FROM ChiTietHoaDon c JOIN HoaDon h ON h.ma_hoa_don = c.ma_hoa_don JOIN SanPham s ON s.ma_san_pham = c.ma_san_pham WHERE s.ten_san_pham = 'TEST_ON_SP'");
-  await pool.query("DELETE h FROM HoaDon h JOIN KhachHang k ON k.ma_khach_hang = h.ma_khach_hang WHERE k.ten_khach_hang LIKE 'TEST\\_ON\\_%'");
+  // Hóa đơn của file này: đặt bởi khách TEST_ON_* hoặc có món TEST_ON_SP (order quầy). Nếu đã thanh toán thì có dòng trong HoaDonDaThanhToan
+  // (bảng chỉ-thêm, FK tới HoaDon) nên phải xóa snapshot trước bằng tiện ích tháo/dựng trigger.
+  const [hd] = await pool.query(`SELECT h.ma_hoa_don FROM HoaDon h JOIN KhachHang k ON k.ma_khach_hang = h.ma_khach_hang WHERE k.ten_khach_hang LIKE 'TEST\\_ON\\_%'
+    UNION SELECT c.ma_hoa_don FROM ChiTietHoaDon c JOIN SanPham s ON s.ma_san_pham = c.ma_san_pham WHERE s.ten_san_pham = 'TEST_ON_SP'`);
+  const ids = hd.map(r => r.ma_hoa_don);
+  if (ids.length) {
+    await xoaSnapshot(pool, ids);
+    await pool.query('DELETE FROM ChiTietHoaDon WHERE ma_hoa_don IN (?)', [ids]);
+    await pool.query('DELETE FROM HoaDon WHERE ma_hoa_don IN (?)', [ids]);
+  }
   await pool.query("DELETE FROM KhachHang WHERE ten_khach_hang LIKE 'TEST\\_ON\\_%' OR so_dien_thoai IN (?, ?)", SDT);
   await pool.query("DELETE FROM SanPham WHERE ten_san_pham = 'TEST_ON_SP'");
 }
@@ -42,7 +50,7 @@ before(async () => {
   const dk = await request(app).post('/api/cong-khai/dang-ky').send({ ten_khach_hang: 'TEST_ON_A', so_dien_thoai: SDT[0], mat_khau: MK });
   khach = dk.body.data.token;
 });
-after(async () => { await donDep(); await pool.end(); });
+after(async () => { try { await donDep(); } finally { await pool.end(); } }); // finally: nếu dọn lỗi vẫn đóng pool để tiến trình test không treo
 
 test('danh sách order online: cần đăng nhập; có khách, SĐT, món, trạng thái chờ; KHÔNG lẫn order tạo tại quầy', async () => {
   assert.equal((await request(app).get('/api/hoa-don/online')).status, 401);

@@ -963,3 +963,18 @@ Lỗi sót: lần trước chỉ chặn việc NHẬN đơn, nên acc 1 nhận x
 - API: `GET /api/bao-cao/doanh-thu` và `/chi-phi-vs-doanh-thu` nhận `nhom=nam` (kỳ `YYYY`, repository đã có sẵn biểu thức gom năm). `nhom=NAM`/`nhom=nguoi` vẫn bị 400. Xuất Excel và PDF dùng chung bảng số liệu nên cũng gom theo năm, nhãn "Năm 2024".
 - File: backend `bao-cao.schema.js` (nhomEnum), `bao-cao.bang.js` (nhãn/tên nhóm), `bao-cao.repository.js` (chú thích); frontend `utils/format.js`, `pages/bao-cao/index.jsx`, `DoanhThu.jsx`, `ChiPhiDoanhThu.jsx`.
 - Test: `backend/tests/bao-cao.test.js` (nhom=nam có dữ liệu, 400 cho giá trị sai — cần MySQL), `bao-cao-pdf.test.js` (nhãn, tổng, Excel/PDF), `bao-cao-excel.test.js`, `frontend/tests/gom-theo-nam.test.mjs`. Đã kiểm: backend offline 13/13, frontend 55/55, `vite build` ok. **Chưa chạy được:** test DB — chạy `cd backend && npm test`.
+
+
+## Sửa 2 file test lỗi (kiểm tra trong sandbox, MariaDB 10.11)
+- tests/phien-ban.test.js: app.js đã có thêm header Content-Disposition trong exposedHeaders nên regex cũ (mảng chỉ có X-Phien-Ban) không khớp. Đổi regex: chỉ cần X-Phien-Ban nằm trong mảng. Code app.js không đổi.
+- tests/bao-cao.test.js: 2 test BC-02b (theo quý/năm 2031) lệch số vì 2 test đứng trước để lại hóa đơn trong quý 2/2031: "KH-05 top giới hạn..." (12 hóa đơn ở ngay(50) = 2031-04-22, 78 ly, 1.950.000đ) và "BC-02 đồng hạng số lượng" (ngay(60) = 2031-05-02, sản phẩm A 2 ly). Mỗi test giờ tự xóa hóa đơn tạm (xoaSnapshot + ChiTietHoaDon + HoaDon) ngay sau khi kiểm tra xong, trong khối finally. Code nghiệp vụ không đổi.
+- Kết quả sau sửa (CSDL nạp sạch bằng npm run db:init): bao-cao 26/26 (chạy 2 lần liên tiếp đều qua), phien-ban 7/7; khuyen-mai, khuyen-mai-ap-dung, uu-dai-hoa-don, hoa-don-thanh-toan, khach-hang, bao-cao-* vẫn qua; không còn dữ liệu TEST_ hay hóa đơn năm 2031 sót lại.
+- Còn tồn tại (chưa sửa, ngoài phạm vi): hoa-don-online.test.js bị treo vì bước dọn dữ liệu không xóa bảng HoaDonDaThanhToan (vướng khóa ngoại); san-pham.test.js và cong-khai-san-pham-don.test.js lỗi khi chạy sau test khác do dữ liệu TEST_ còn sót, nhưng qua khi chạy trên CSDL sạch.
+- Lưu ý: các file test dùng chung một CSDL, nên chạy từng file sau db:init thay vì chạy cả bộ cùng lúc.
+
+## Sửa tiếp 3 test còn lại (hoa-don-online, san-pham, cong-khai-san-pham-don) – gồm 1 lỗi CODE thật
+- LỖI CODE: backend/src/modules/hoa-don/hoa-don.service.js. `themDong`, `suaDong`, `xoaDong` nhận `nguoiDung` nhưng gọi `trongOrder(ma, fn)` mà KHÔNG truyền `nguoiDung`, nên chốt "đơn online đã có người nhận thì chỉ người đó được xử lý" (409 ORDER_DO_NGUOI_KHAC_PHU_TRACH) không chạy cho 3 thao tác này: quản lý/admin vẫn thêm/sửa/xóa món được vào đơn của nhân viên khác. Sửa: đổi `});` cuối 3 hàm thành `}, nguoiDung);` (giống `doiTrangThai`). Ghi chú cũ ở mục "Sửa tiếp (đã nhận thì CHỈ người nhận...)" nói test này chưa chạy được vì không có MySQL; giờ đã chạy và qua.
+- tests/hoa-don-online.test.js: `donDep` không xóa dòng trong HoaDonDaThanhToan (bảng chỉ-thêm, FK tới HoaDon) nên hook dọn lỗi, `pool.end()` không được gọi và tiến trình test treo. Sửa: gom mã hóa đơn của file (khách TEST_ON_* hoặc món TEST_ON_SP), gọi `xoaSnapshot` rồi mới xóa ChiTietHoaDon/HoaDon; `after` dùng try/finally để luôn đóng pool.
+- san-pham.test.js và cong-khai-san-pham-don.test.js: không sửa gì; lỗi trước đó chỉ do TEST_ON_SP còn sót từ hoa-don-online. Hết sót thì qua.
+- Kết quả: nạp CSDL sạch bằng npm run db:init, chạy lần lượt cả 34 file tests/*.test.js (mỗi file một lệnh `node --test <file>`) đều qua, không file nào lỗi hay treo; sau đó không còn khách/sản phẩm TEST_ hay hóa đơn năm 2031 trong CSDL.
+- Cập nhật mục "Còn tồn tại" ở trên: không còn test lỗi đã biết. Vẫn nên chạy từng file thay vì cả bộ cùng lúc (các file dùng chung một CSDL).

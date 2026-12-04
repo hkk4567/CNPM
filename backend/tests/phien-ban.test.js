@@ -95,6 +95,7 @@ test('khởi động lại (may_chu khác) -> frontend nhận ra để coi mọi
 
 test('app thật gắn middleware và cho phép đọc header X-Phien-Ban qua CORS', () => {
   const nguon = fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8');
-  assert.match(nguon, /exposedHeaders:\s*\['X-Phien-Ban'\]/);
+  // exposedHeaders còn có thể chứa header khác (vd. Content-Disposition cho tải file), nên chỉ cần X-Phien-Ban nằm trong mảng
+  assert.match(nguon, /exposedHeaders:\s*\[[^\]]*'X-Phien-Ban'[^\]]*\]/);
   assert.match(nguon, /app\.use\('\/api',\s*theoDoiGhi,\s*routes\)/);
 });
