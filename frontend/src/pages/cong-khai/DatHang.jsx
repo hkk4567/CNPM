@@ -4,9 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { urlAnh, dangKyKhiHetPhienKhach, datHang, layMenuCongKhai, layToi, tokenKhach, xemTruoc } from '../../api/cong-khai.api.js';
 import KhachAuthModal from './KhachAuthModal.jsx';
+import { PhanTrang } from './chung.jsx';
 import './dat-hang.css';
 
 const ANH = n => `/brewvie/${n}.webp`;
+const MOI_TRANG_MENU = 8;                                // số món mỗi trang ở mục Thực đơn (lưới 4 cột x 2 hàng trên máy tính)
 const soTien = n => new Intl.NumberFormat('vi-VN').format(Math.round(n));
 const tien = n => `${soTien(n)}₫`;                       // dạng chuỗi (aria-label, văn bản)
 // Hiển thị: số bằng font hiện tại, ký hiệu ₫ luôn bằng Montserrat (Cormorant không có glyph ₫ nên trình duyệt sẽ tự thay font xấu)
@@ -97,6 +99,7 @@ export default function DatHang() {
   const [doiAnh, setDoiAnh] = useState({ cur: ANH_MAT_DINH, truoc: null, lan: 0 });
   const [lech, setLech] = useState(0);                              // desktop: cửa sổ 5 ô trượt qua toàn bộ sản phẩm
   const [tab, setTab] = useState('Tất cả');
+  const [trangMenu, setTrangMenu] = useState(1);                   // trang hiện tại của mục Thực đơn
   const [q, setQ] = useState('');
   const [moTim, setMoTim] = useState(false);
   const [moGio, setMoGio] = useState(false);
@@ -210,12 +213,17 @@ export default function DatHang() {
     const k = khongDau(q);
     return menu.filter(s => (tab === 'Tất cả' || s.ten_danh_muc === tab) && (!k || khongDau(s.ten_san_pham).includes(k) || khongDau(s.ten_danh_muc).includes(k)));
   }, [menu, tab, q]);
+  // Phân trang mục Thực đơn (cắt ở trình duyệt vì menu đã tải đủ). Đổi nhóm/từ khóa thì về trang 1; trang vượt quá số trang (món bị ẩn/hết) thì lùi về trang cuối.
+  const tongTrangMenu = Math.max(1, Math.ceil(danhSachHien.length / MOI_TRANG_MENU));
+  const trangMenuHT = Math.min(trangMenu, tongTrangMenu);
+  const danhSachTrang = useMemo(() => danhSachHien.slice((trangMenuHT - 1) * MOI_TRANG_MENU, trangMenuHT * MOI_TRANG_MENU), [danhSachHien, trangMenuHT]);
+  useEffect(() => { setTrangMenu(1); }, [tab, q]);
   useEffect(() => {
     if (!('IntersectionObserver' in window)) { document.querySelectorAll('.bw-reveal').forEach(e => e.classList.add('in')); return undefined; }
     const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold: 0.12 });
     document.querySelectorAll('.bw-reveal:not(.in)').forEach(e => io.observe(e));
     return () => io.disconnect();
-  }, [danhSachHien, dangTai]);
+  }, [danhSachTrang, dangTai]);
 
   // ---------- nghiêng nhẹ theo chuột ----------
   const khiRaChuot = e => {
@@ -470,7 +478,7 @@ export default function DatHang() {
           {!dangTai && loiMenu && <div className="bw-empty">{loiMenu} <button className="bw-tab" style={{ marginLeft: 10 }} onClick={taiMenu}>Thử lại</button></div>}
           {!dangTai && !loiMenu && !danhSachHien.length && <div className="bw-empty">Không tìm thấy món phù hợp.</div>}
           <div className="bw-grid">
-            {danhSachHien.map((sp, i) => {
+            {danhSachTrang.map((sp, i) => {
               const anh = anhChoSanPham(sp);
               const sl = gio[sp.ma_san_pham] || 0;
               return (
@@ -492,6 +500,7 @@ export default function DatHang() {
               );
             })}
           </div>
+          <PhanTrang trang={trangMenuHT} moiTrang={MOI_TRANG_MENU} tong={danhSachHien.length} onDoi={n => { setTrangMenu(n); di('menu'); }} />
           <p className="kt-xem-het bw-reveal"><Link className="bw-tab" to="/san-pham">Tìm kiếm nâng cao và xem tất cả sản phẩm</Link><Link className="bw-tab" to="/don-hang">Đơn hàng của tôi</Link></p>
         </section>
 

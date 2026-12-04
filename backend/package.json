@@ -9,6 +9,7 @@
     "dev": "node --watch src/server.js",
     "test": "node --test",
     "db:init": "node ../scripts/db-init.js",
+    "db:test": "node ../scripts/db-init.js --chi-mau",
     "hash": "node ../scripts/hash-password.js"
   },
   "engines": {

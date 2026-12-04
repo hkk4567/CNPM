@@ -1,4 +1,4 @@
-// Test AUTH-01 và middleware xác thực. Cần: đã chạy `npm run db:init` (dữ liệu mẫu) và MySQL đang bật.
+// Test AUTH-01 và middleware xác thực. Cần: đã chạy `npm run db:test` (dữ liệu mẫu) và MySQL đang bật.
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'khoa-chi-dung-cho-test';
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');

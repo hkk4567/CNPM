@@ -16,7 +16,8 @@ Node.js >= 20, MySQL/MariaDB đang chạy (XAMPP: bật MySQL), điện thoại 
 cd backend
 cp .env.example .env     # sửa DB_USER, DB_PASSWORD, JWT_SECRET (CORS_ORIGIN đã có cổng 5173 và 8081)
 npm install
-npm run db:init          # xóa và tạo lại toàn bộ bảng + dữ liệu mẫu (chạy lại mỗi khi schema.sql đổi)
+npm run db:init          # XÓA và tạo lại toàn bộ bảng + dữ liệu DEMO đầy đủ (schema + seed + du-lieu-bo-sung: 30 món, 10 nhân viên, 28 hóa đơn lịch sử...)
+npm run db:test          # XÓA và tạo lại, chỉ dữ liệu mẫu tối thiểu (schema + seed) - dùng trước khi chạy npm test
 npm start                # http://localhost:3000   (npm run dev: tự khởi động lại khi sửa code)
 ```
 Nếu `db:init` báo `Access denied` với root: tạo user riêng rồi điền vào `.env`, hoặc chạy `DB_USER=<user> DB_PASSWORD=<mật khẩu> npm run db:init`.
@@ -60,12 +61,14 @@ mysql -u root -p cafe_management < database/migration-anh-san-pham.sql       # c
 3. Quản lý ảnh món: `http://localhost:5173/quan-ly/san-pham` → chọn món → Chọn ảnh.
 4. Kiểm tra bằng dòng lệnh: `bash scripts/kiem-tra-cong-khai.sh` (cần backend + DB đã `db:init`).
 
-## Tài khoản mẫu (sau `db:init`)
+## Tài khoản mẫu (sau `db:init` hoặc `db:test`)
 | Vai trò | Tên đăng nhập | Mật khẩu |
 |---|---|---|
 | Admin | `admin` | `Admin@123` |
 | Quản lý | `quanly` | `Quanly@123` |
 | Nhân viên | `nhanvien` | `Nhanvien@123` |
+| Nhân viên (chỉ có sau `db:init`) | `giahan` / `minhkhoa` / `hoanglong` / `ngoclinh` | `HanCafe2026` / `KhoaCafe2026` / `LongCafe2026` / `LinhCafe2026` |
+| Nhân viên (chỉ có sau `db:init`) | `minhtuan`, `thanhthao` (`nghiviec` là nhân viên nghỉ việc, không đăng nhập được) | `Nhanvien@123` |
 
 Nhân viên còn có 4 tài khoản trong `account.md`. Web quản lý chỉ dành cho admin/quản lý; mobile đăng nhập được mọi vai trò.
 
@@ -76,7 +79,7 @@ Nhân viên còn có 4 tài khoản trong `account.md`. Web quản lý chỉ dà
 
 ## Kiểm thử
 ```bash
-cd backend  && DB_USER=<user> DB_PASSWORD=<mật khẩu> JWT_SECRET=<bất kỳ> npm test   # dùng CSDL thật, chạy sau db:init
+cd backend  && npm run db:test && DB_USER=<user> DB_PASSWORD=<mật khẩu> JWT_SECRET=<bất kỳ> npm test   # dùng CSDL thật; test cần đúng dữ liệu của db:test (KHÔNG chạy sau db:init vì dữ liệu demo làm 6 file test lỗi)
 cd frontend && npm test                                                              # unit; smoke giao diện: scripts/smoke-ui.mjs (cần playwright)
 cd mobile   && npm run kiem-tra && npm run lint
 ```

@@ -74,7 +74,7 @@
 .kt-anh-lon .bw-ico { width: 96px; height: 96px; }
 .kt-pt { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 34px; }
 .kt-pt button { min-width: 40px; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(217,169,95,.35); color: #e4d9cc; font-size: 14px; transition: all .2s; }
-.kt-pt button:hover:not(:disabled) { border-color: var(--vang); color: var(--vang); }
+.kt-pt button:hover:not(:disabled):not(.is-on) { border-color: var(--vang); color: var(--vang); }
 .kt-pt button.is-on { background: var(--vang-nut); border-color: var(--vang-nut); color: #2b1a0a; font-weight: 600; }
 .kt-pt button:disabled { opacity: .4; cursor: default; }
 .kt-pt span { align-self: center; color: #9b8f83; }

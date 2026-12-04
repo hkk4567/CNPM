@@ -1,4 +1,4 @@
-// Test hoa-don: POS-02 (tạo order, TRỪ KHO NGAY khi gọi), POS-10 (danh sách order). Cần MySQL + dữ liệu mẫu (npm run db:init).
+// Test hoa-don: POS-02 (tạo order, TRỪ KHO NGAY khi gọi), POS-10 (danh sách order). Cần MySQL + dữ liệu mẫu (npm run db:test).
 // Dùng sản phẩm/nguyên liệu/danh mục riêng tên TEST_HD_* và KHÔNG đặt món có công thức của dữ liệu mẫu (vì giờ gọi món là trừ kho thật,
 // dọn order không hoàn lại tồn kho mẫu). Mỗi file test chỉ đếm/khẳng định trên dữ liệu của chính mình.
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'khoa-chi-dung-cho-test';

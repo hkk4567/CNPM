@@ -1,4 +1,4 @@
-// Test cột mô tả sản phẩm (SanPham.mo_ta). Dữ liệu riêng TEST_MT_*, tự dọn. Cần MySQL + dữ liệu mẫu (npm run db:init).
+// Test cột mô tả sản phẩm (SanPham.mo_ta). Dữ liệu riêng TEST_MT_*, tự dọn. Cần MySQL + dữ liệu mẫu (npm run db:test).
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'khoa-chi-dung-cho-test';
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');

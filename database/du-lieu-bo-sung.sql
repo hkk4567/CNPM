@@ -1,7 +1,9 @@
 -- =====================================================================
 -- du-lieu-bo-sung.sql - Du lieu bo sung cho he thong quan ly quan ca phe
 --
--- Chay SAU database/schema.sql va database/seed.sql, bang phpMyAdmin hoac
+-- Day la DU LIEU DEMO. `npm run db:init` tu dong chay file nay sau schema.sql + seed.sql.
+-- Muon chi nap du lieu mau toi thieu (de chay test): `npm run db:test`.
+-- Co the tu chay tay SAU database/schema.sql va database/seed.sql, bang phpMyAdmin hoac
 -- mysql cli. KHONG chay lai schema.sql sau khi da co du lieu can giu vi
 -- schema.sql co DROP TABLE. File nay khong xoa bang/du lieu cu.
 --
@@ -22,7 +24,8 @@ FROM (
   SELECT 'Trà trái cây' UNION ALL
   SELECT 'Đá xay' UNION ALL
   SELECT 'Nước ép' UNION ALL
-  SELECT 'Đồ ăn nhẹ'
+  SELECT 'Đồ ăn nhẹ' UNION ALL
+  SELECT 'Topping'
 ) x
 WHERE NOT EXISTS (SELECT 1 FROM DanhMuc d WHERE d.ten_danh_muc = x.ten_danh_muc);
 
@@ -48,23 +51,42 @@ FROM (
   SELECT 'Đồ ăn nhẹ', 'Cheesecake', 45000, 'Bánh phô mai nướng mềm mịn, đế bánh quy bơ thơm.' UNION ALL
   SELECT 'Đồ ăn nhẹ', 'Cookie chocolate', 22000, 'Bánh quy nướng giòn ngoài, mềm trong, nhiều chocolate chip.' UNION ALL
   SELECT 'Đồ ăn nhẹ', 'Muffin việt quất', 28000, 'Bánh muffin xốp mềm với việt quất, hợp ăn sáng.' UNION ALL
-  SELECT 'Đồ ăn nhẹ', 'Bánh mì bơ tỏi', 29000, 'Bánh mì nướng bơ tỏi giòn thơm, ăn nóng.'
+  SELECT 'Đồ ăn nhẹ', 'Bánh mì bơ tỏi', 29000, 'Bánh mì nướng bơ tỏi giòn thơm, ăn nóng.' UNION ALL
+  SELECT 'Topping', 'Trân châu trắng', 8000, 'Trân châu giòn dai thanh mát, dùng kèm các loại trà.' UNION ALL
+  SELECT 'Topping', 'Kem cheese', 12000, 'Lớp kem phô mai mặn béo mịn màng.'
 ) x
 JOIN DanhMuc d ON d.ten_danh_muc = x.ten_danh_muc
 WHERE NOT EXISTS (SELECT 1 FROM SanPham s WHERE s.ten_san_pham = x.ten_san_pham);
 
 -- ---------------------------------------------------------------------
 -- 2. Nhan su, tai khoan dang nhap va lich lam viec
--- Mat khau ban dau: HanCafe2026 / KhoaCafe2026 / LongCafe2026 / LinhCafe2026
+-- Mat khau ban dau: giahan=HanCafe2026, minhkhoa=KhoaCafe2026, hoanglong=LongCafe2026, ngoclinh=LinhCafe2026;
+-- nghiviec, minhtuan, thanhthao = Nhanvien@123 (nghiviec la nhan vien nghi viec nen khong dang nhap duoc).
 -- Yeu cau doi mat khau sau khi dang nhap neu dung trong moi truong that.
 -- ---------------------------------------------------------------------
+-- Ca lam viec bo sung (tong 10 ca)
+INSERT INTO CaLamViec (ten_ca, thoi_gian_bat_dau, thoi_gian_ket_thuc)
+SELECT x.ten_ca, x.thoi_gian_bat_dau, x.thoi_gian_ket_thuc
+FROM (
+  SELECT 'Ca gãy sáng' AS ten_ca, '08:00:00' AS thoi_gian_bat_dau, '12:00:00' AS thoi_gian_ket_thuc UNION ALL
+  SELECT 'Ca trưa', '10:00:00', '14:00:00' UNION ALL
+  SELECT 'Ca gãy chiều', '14:00:00', '18:00:00' UNION ALL
+  SELECT 'Ca hành chính', '08:00:00', '17:00:00' UNION ALL
+  SELECT 'Ca tối muộn', '19:00:00', '23:00:00' UNION ALL
+  SELECT 'Ca cuối tuần sáng', '07:00:00', '13:00:00' UNION ALL
+  SELECT 'Ca cuối tuần chiều', '13:00:00', '19:00:00'
+) x
+WHERE NOT EXISTS (SELECT 1 FROM CaLamViec c WHERE c.ten_ca = x.ten_ca);
+
 INSERT INTO NhanVien (ho_ten, chuc_vu, so_dien_thoai, trang_thai)
 SELECT x.ho_ten, x.chuc_vu, x.so_dien_thoai, 'dang_lam'
 FROM (
   SELECT 'Nguyễn Gia Hân' AS ho_ten, 'Pha chế' AS chuc_vu, '0909990011' AS so_dien_thoai UNION ALL
   SELECT 'Trần Minh Khoa', 'Thu ngân', '0909990012' UNION ALL
   SELECT 'Phạm Hoàng Long', 'Phục vụ', '0909990013' UNION ALL
-  SELECT 'Võ Ngọc Linh', 'Pha chế', '0909990014'
+  SELECT 'Võ Ngọc Linh', 'Pha chế', '0909990014' UNION ALL
+  SELECT 'Bùi Minh Tuấn', 'Pha chế', '0909990015' UNION ALL
+  SELECT 'Đỗ Thị Thanh Thảo', 'Thu ngân', '0909990016'
 ) x
 WHERE NOT EXISTS (SELECT 1 FROM NhanVien n WHERE n.so_dien_thoai = x.so_dien_thoai);
 
@@ -81,7 +103,13 @@ FROM (
   SELECT '0909990013', 'hoanglong',
          '$2b$10$bP.KanWmMTQXCWqXMr7Gn.x.GB8.0YlSZLvsQ6KuM62pq2jh8tPMO' UNION ALL
   SELECT '0909990014', 'ngoclinh',
-         '$2b$10$Pyp9fyCzup1M2LkCleOVwevo.AjdO01BC2YhfAfwNfhvi1rBedmI2'
+         '$2b$10$Pyp9fyCzup1M2LkCleOVwevo.AjdO01BC2YhfAfwNfhvi1rBedmI2' UNION ALL
+  SELECT '0900000004', 'nghiviec',
+         '$2b$10$4r0oK0Ki/0FafsUB8agAAe3bewynRX3Tqnv/grZtIN4yOktl.LT7O' UNION ALL
+  SELECT '0909990015', 'minhtuan',
+         '$2b$10$4r0oK0Ki/0FafsUB8agAAe3bewynRX3Tqnv/grZtIN4yOktl.LT7O' UNION ALL
+  SELECT '0909990016', 'thanhthao',
+         '$2b$10$4r0oK0Ki/0FafsUB8agAAe3bewynRX3Tqnv/grZtIN4yOktl.LT7O'
 ) x
 JOIN NhanVien n ON n.so_dien_thoai = x.sdt
 WHERE NOT EXISTS (
@@ -147,7 +175,11 @@ FROM (
   SELECT 'Công ty Nguyên Liệu Pha Chế Việt' AS ten_ncc, '0287000101' AS so_dien_thoai, 'TP. Hồ Chí Minh' AS dia_chi UNION ALL
   SELECT 'Trang trại Trái Cây Miền Nam', '0287000102', 'Đông Nam Bộ' UNION ALL
   SELECT 'Lò bánh Ngọt Sài Gòn', '0287000103', 'TP. Hồ Chí Minh' UNION ALL
-  SELECT 'Công ty Sữa và Nguyên Liệu Pha Chế', '0287000104', 'TP. Hồ Chí Minh'
+  SELECT 'Công ty Sữa và Nguyên Liệu Pha Chế', '0287000104', 'TP. Hồ Chí Minh' UNION ALL
+  SELECT 'Công ty Trà Bảo Lộc', '0287000105', 'Bảo Lộc, Lâm Đồng' UNION ALL
+  SELECT 'Nhà phân phối Bao Bì & Ly Nhựa', '0287000106', 'Quận 12, TP. Hồ Chí Minh' UNION ALL
+  SELECT 'Công ty Siro & Mứt Pha Chế Á Âu', '0287000107', 'Quận Tân Bình, TP. Hồ Chí Minh' UNION ALL
+  SELECT 'Cơ sở Đá Sạch & Nước Tinh Khiết', '0287000108', 'Quận Bình Thạnh, TP. Hồ Chí Minh'
 ) x
 WHERE NOT EXISTS (SELECT 1 FROM NhaCungCap n WHERE n.ten_ncc = x.ten_ncc);
 
@@ -211,7 +243,9 @@ FROM (
   SELECT 'Cheesecake', 'Phô mai kem', 60 UNION ALL SELECT 'Cheesecake', 'Trứng gà', 1 UNION ALL SELECT 'Cheesecake', 'Bột mì', 20 UNION ALL
   SELECT 'Cookie chocolate', 'Bột mì', 45 UNION ALL SELECT 'Cookie chocolate', 'Trứng gà', 1 UNION ALL SELECT 'Cookie chocolate', 'Chocolate chips', 15 UNION ALL
   SELECT 'Muffin việt quất', 'Bột mì', 70 UNION ALL SELECT 'Muffin việt quất', 'Trứng gà', 1 UNION ALL SELECT 'Muffin việt quất', 'Việt quất', 15 UNION ALL
-  SELECT 'Bánh mì bơ tỏi', 'Bánh mì', 1 UNION ALL SELECT 'Bánh mì bơ tỏi', 'Bơ lạt', 15
+  SELECT 'Bánh mì bơ tỏi', 'Bánh mì', 1 UNION ALL SELECT 'Bánh mì bơ tỏi', 'Bơ lạt', 15 UNION ALL
+  SELECT 'Trân châu trắng', 'Trân châu', 30 UNION ALL
+  SELECT 'Kem cheese', 'Phô mai kem', 25 UNION ALL SELECT 'Kem cheese', 'Kem tươi', 20
 ) x
 JOIN SanPham s ON s.ten_san_pham = x.san_pham
 JOIN NguyenLieu n ON n.ten_nguyen_lieu = x.nguyen_lieu;
@@ -226,9 +260,45 @@ FROM (
   SELECT 'Giảm 10% nhóm cà phê đặc biệt' AS ten_khuyen_mai, 'phan_tram' AS loai_giam, 10 AS gia_tri_giam UNION ALL
   SELECT 'Giảm 5.000đ trà trái cây', 'so_tien', 5000 UNION ALL
   SELECT 'Giảm 8.000đ Matcha Latte', 'so_tien', 8000 UNION ALL
-  SELECT 'Giảm 10% đồ ăn nhẹ', 'phan_tram', 10
+  SELECT 'Giảm 10% đồ ăn nhẹ', 'phan_tram', 10 UNION ALL
+  SELECT 'Giảm 15% nhóm đá xay', 'phan_tram', 15 UNION ALL
+  SELECT 'Giảm 4.000đ nước ép', 'so_tien', 4000 UNION ALL
+  SELECT 'Giảm 5% sinh tố', 'phan_tram', 5
 ) x
 WHERE NOT EXISTS (SELECT 1 FROM KhuyenMai k WHERE k.ten_khuyen_mai = x.ten_khuyen_mai);
+
+-- Khuyen mai hoa don bo sung (tong 10)
+INSERT INTO KhuyenMaiHoaDon (ten_khuyen_mai, loai_giam, gia_tri_giam, don_toi_thieu, giam_toi_da, ngay_bat_dau, ngay_ket_thuc)
+SELECT x.ten_khuyen_mai, x.loai_giam, x.gia_tri_giam, x.don_toi_thieu, x.giam_toi_da,
+       DATE_SUB(NOW(), INTERVAL 30 DAY), DATE_ADD(NOW(), INTERVAL 60 DAY)
+FROM (
+  SELECT 'Hóa đơn từ 150.000đ giảm 10.000đ' AS ten_khuyen_mai, 'so_tien' AS loai_giam, 10000 AS gia_tri_giam, 150000 AS don_toi_thieu, NULL AS giam_toi_da UNION ALL
+  SELECT 'Hóa đơn từ 200.000đ giảm 15.000đ', 'so_tien', 15000, 200000, NULL UNION ALL
+  SELECT 'Hóa đơn từ 300.000đ giảm 8%', 'phan_tram', 8, 300000, 40000 UNION ALL
+  SELECT 'Hóa đơn từ 400.000đ giảm 35.000đ', 'so_tien', 35000, 400000, NULL UNION ALL
+  SELECT 'Hóa đơn từ 600.000đ giảm 10%', 'phan_tram', 10, 600000, 80000 UNION ALL
+  SELECT 'Hóa đơn từ 800.000đ giảm 70.000đ', 'so_tien', 70000, 800000, NULL UNION ALL
+  SELECT 'Hóa đơn từ 1.000.000đ giảm 12%', 'phan_tram', 12, 1000000, 150000 UNION ALL
+  SELECT 'Ưu đãi giờ vàng đơn từ 100.000đ giảm 5%', 'phan_tram', 5, 100000, 15000 UNION ALL
+  SELECT 'Ưu đãi cuối tuần đơn từ 250.000đ giảm 20.000đ', 'so_tien', 20000, 250000, NULL
+) x
+WHERE NOT EXISTS (SELECT 1 FROM KhuyenMaiHoaDon k WHERE k.ten_khuyen_mai = x.ten_khuyen_mai);
+
+-- Voucher bo sung (tong 10)
+INSERT INTO Voucher (ma_code, ten_voucher, loai_giam, gia_tri_giam, don_toi_thieu, giam_toi_da, ngay_bat_dau, ngay_ket_thuc, so_luot_toi_da, moi_khach_toi_da, chu_ky_ngay)
+SELECT x.ma_code, x.ten_voucher, x.loai_giam, x.gia_tri_giam, x.don_toi_thieu, x.giam_toi_da,
+       DATE_SUB(NOW(), INTERVAL 15 DAY), DATE_ADD(NOW(), INTERVAL 90 DAY),
+       x.so_luot_toi_da, x.moi_khach_toi_da, x.chu_ky_ngay
+FROM (
+  SELECT 'CAPHESANG' AS ma_code, 'Cà phê sáng giảm 15%' AS ten_voucher, 'phan_tram' AS loai_giam, 15 AS gia_tri_giam, 40000 AS don_toi_thieu, 15000 AS giam_toi_da, 500 AS so_luot_toi_da, 2 AS moi_khach_toi_da, 7 AS chu_ky_ngay UNION ALL
+  SELECT 'GIAM15K', 'Giảm 15.000đ cho đơn từ 90.000đ', 'so_tien', 15000, 90000, NULL, 300, 1, 14 UNION ALL
+  SELECT 'CUOITUAN', 'Cuối tuần giảm 12% tối đa 30.000đ', 'phan_tram', 12, 120000, 30000, 400, 2, 30 UNION ALL
+  SELECT 'SINHVIEN', 'Ưu đãi sinh viên giảm 10%', 'phan_tram', 10, 30000, 10000, NULL, 5, 30 UNION ALL
+  SELECT 'THANTHIET', 'Khách thân thiết giảm 25.000đ', 'so_tien', 25000, 150000, NULL, 200, 1, 30 UNION ALL
+  SELECT 'TRASUA10', 'Giảm 10.000đ đơn từ 70.000đ', 'so_tien', 10000, 70000, NULL, 500, 3, 30 UNION ALL
+  SELECT 'COMBO30K', 'Combo nhóm giảm 30.000đ đơn từ 200.000đ', 'so_tien', 30000, 200000, NULL, 150, 1, NULL
+) x
+WHERE NOT EXISTS (SELECT 1 FROM Voucher v WHERE v.ma_code = x.ma_code);
 
 INSERT IGNORE INTO KhuyenMaiSanPham (ma_khuyen_mai, ma_san_pham)
 SELECT km.ma_khuyen_mai, s.ma_san_pham
@@ -248,7 +318,13 @@ FROM (
   SELECT 'Giảm 10% đồ ăn nhẹ', 'Cheesecake' UNION ALL
   SELECT 'Giảm 10% đồ ăn nhẹ', 'Cookie chocolate' UNION ALL
   SELECT 'Giảm 10% đồ ăn nhẹ', 'Muffin việt quất' UNION ALL
-  SELECT 'Giảm 10% đồ ăn nhẹ', 'Bánh mì bơ tỏi'
+  SELECT 'Giảm 10% đồ ăn nhẹ', 'Bánh mì bơ tỏi' UNION ALL
+  SELECT 'Giảm 15% nhóm đá xay', 'Matcha đá xay' UNION ALL
+  SELECT 'Giảm 15% nhóm đá xay', 'Chocolate đá xay' UNION ALL
+  SELECT 'Giảm 4.000đ nước ép', 'Nước cam tươi' UNION ALL
+  SELECT 'Giảm 4.000đ nước ép', 'Nước ép ổi' UNION ALL
+  SELECT 'Giảm 4.000đ nước ép', 'Nước ép dưa hấu' UNION ALL
+  SELECT 'Giảm 5% sinh tố', 'Sinh tố bơ'
 ) x
 JOIN KhuyenMai km ON km.ten_khuyen_mai = x.ten_khuyen_mai
 JOIN SanPham s ON s.ten_san_pham = x.ten_san_pham;
@@ -317,31 +393,31 @@ INSERT INTO bo_sung_dong_hang VALUES
 (1,1,'Latte',2,'Ít đá','Giảm 10% nhóm cà phê đặc biệt'),(1,2,'Cheesecake',1,NULL,'Giảm 10% đồ ăn nhẹ'),
 (2,1,'Matcha Latte',2,'Ít ngọt','Giảm 8.000đ Matcha Latte'),(2,2,'Trà vải',1,NULL,'Giảm 5.000đ trà trái cây'),
 (3,1,'Trà đào cam sả',2,'Ít ngọt','Giảm 5.000đ trà trái cây'),(3,2,'Cappuccino',1,NULL,'Giảm 10% nhóm cà phê đặc biệt'),
-(4,1,'Nước cam tươi',2,NULL,NULL),(4,2,'Cookie chocolate',1,NULL,'Giảm 10% đồ ăn nhẹ'),
+(4,1,'Nước cam tươi',2,NULL,'Giảm 4.000đ nước ép'),(4,2,'Cookie chocolate',1,NULL,'Giảm 10% đồ ăn nhẹ'),
 (5,1,'Cà phê muối',1,'Ít ngọt','Giảm 10% nhóm cà phê đặc biệt'),(5,2,'Trà chanh mật ong',2,'Ít đá','Giảm 5.000đ trà trái cây'),
-(6,1,'Matcha đá xay',1,NULL,NULL),(6,2,'Bánh mì bơ tỏi',1,'Làm nóng','Giảm 10% đồ ăn nhẹ'),
-(7,1,'Sinh tố bơ',1,'Ít đường',NULL),(7,2,'Nước ép ổi',1,NULL,NULL),
+(6,1,'Matcha đá xay',1,NULL,'Giảm 15% nhóm đá xay'),(6,2,'Bánh mì bơ tỏi',1,'Làm nóng','Giảm 10% đồ ăn nhẹ'),
+(7,1,'Sinh tố bơ',1,'Ít đường','Giảm 5% sinh tố'),(7,2,'Nước ép ổi',1,NULL,'Giảm 4.000đ nước ép'),
 (8,1,'Cold Brew',2,NULL,'Giảm 10% nhóm cà phê đặc biệt'),(8,2,'Muffin việt quất',1,NULL,'Giảm 10% đồ ăn nhẹ'),
 (9,1,'Trà dâu tây',2,'Ít ngọt','Giảm 5.000đ trà trái cây'),(9,2,'Cà phê đá xay',1,NULL,'Giảm 10% nhóm cà phê đặc biệt'),
-(10,1,'Chocolate đá xay',1,NULL,NULL),(10,2,'Cheesecake',2,NULL,'Giảm 10% đồ ăn nhẹ'),
+(10,1,'Chocolate đá xay',1,NULL,'Giảm 15% nhóm đá xay'),(10,2,'Cheesecake',2,NULL,'Giảm 10% đồ ăn nhẹ'),
 (11,1,'Cappuccino',2,NULL,'Giảm 10% nhóm cà phê đặc biệt'),(11,2,'Trà nhiệt đới',1,'Ít đá','Giảm 5.000đ trà trái cây'),
-(12,1,'Nước ép dưa hấu',2,NULL,NULL),(12,2,'Matcha Latte',1,NULL,'Giảm 8.000đ Matcha Latte'),
+(12,1,'Nước ép dưa hấu',2,NULL,'Giảm 4.000đ nước ép'),(12,2,'Matcha Latte',1,NULL,'Giảm 8.000đ Matcha Latte'),
 (13,1,'Latte',1,'Nóng','Giảm 10% nhóm cà phê đặc biệt'),(13,2,'Cookie chocolate',2,NULL,'Giảm 10% đồ ăn nhẹ'),
-(14,1,'Trà vải',2,'Ít ngọt','Giảm 5.000đ trà trái cây'),(14,2,'Nước cam tươi',1,NULL,NULL),
+(14,1,'Trà vải',2,'Ít ngọt','Giảm 5.000đ trà trái cây'),(14,2,'Nước cam tươi',1,NULL,'Giảm 4.000đ nước ép'),
 (15,1,'Cà phê muối',2,NULL,'Giảm 10% nhóm cà phê đặc biệt'),(15,2,'Muffin việt quất',1,NULL,'Giảm 10% đồ ăn nhẹ'),
-(16,1,'Matcha đá xay',2,NULL,NULL),(16,2,'Trà chanh mật ong',1,NULL,'Giảm 5.000đ trà trái cây'),
+(16,1,'Matcha đá xay',2,NULL,'Giảm 15% nhóm đá xay'),(16,2,'Trà chanh mật ong',1,NULL,'Giảm 5.000đ trà trái cây'),
 (17,1,'Americano',2,NULL,'Giảm 10% nhóm cà phê đặc biệt'),(17,2,'Bánh mì bơ tỏi',1,NULL,'Giảm 10% đồ ăn nhẹ'),
 (18,1,'Trà đào cam sả',1,NULL,'Giảm 5.000đ trà trái cây'),(18,2,'Cheesecake',1,NULL,'Giảm 10% đồ ăn nhẹ'),
-(19,1,'Sinh tố bơ',2,NULL,NULL),(19,2,'Cold Brew',1,NULL,'Giảm 10% nhóm cà phê đặc biệt'),
-(20,1,'Nước ép ổi',2,NULL,NULL),(20,2,'Trà dâu tây',1,NULL,'Giảm 5.000đ trà trái cây'),
-(21,1,'Chocolate đá xay',2,NULL,NULL),(21,2,'Latte',1,NULL,'Giảm 10% nhóm cà phê đặc biệt'),
+(19,1,'Sinh tố bơ',2,NULL,'Giảm 5% sinh tố'),(19,2,'Cold Brew',1,NULL,'Giảm 10% nhóm cà phê đặc biệt'),
+(20,1,'Nước ép ổi',2,NULL,'Giảm 4.000đ nước ép'),(20,2,'Trà dâu tây',1,NULL,'Giảm 5.000đ trà trái cây'),
+(21,1,'Chocolate đá xay',2,NULL,'Giảm 15% nhóm đá xay'),(21,2,'Latte',1,NULL,'Giảm 10% nhóm cà phê đặc biệt'),
 (22,1,'Trà nhiệt đới',2,NULL,'Giảm 5.000đ trà trái cây'),(22,2,'Cookie chocolate',1,NULL,'Giảm 10% đồ ăn nhẹ'),
-(23,1,'Cappuccino',1,NULL,'Giảm 10% nhóm cà phê đặc biệt'),(23,2,'Nước cam tươi',2,NULL,NULL),
+(23,1,'Cappuccino',1,NULL,'Giảm 10% nhóm cà phê đặc biệt'),(23,2,'Nước cam tươi',2,NULL,'Giảm 4.000đ nước ép'),
 (24,1,'Matcha Latte',2,NULL,'Giảm 8.000đ Matcha Latte'),(24,2,'Bánh mì bơ tỏi',1,NULL,'Giảm 10% đồ ăn nhẹ'),
-(25,1,'Nước ép dưa hấu',2,NULL,NULL),(25,2,'Cheesecake',1,NULL,'Giảm 10% đồ ăn nhẹ'),
+(25,1,'Nước ép dưa hấu',2,NULL,'Giảm 4.000đ nước ép'),(25,2,'Cheesecake',1,NULL,'Giảm 10% đồ ăn nhẹ'),
 (26,1,'Cold Brew',1,NULL,'Giảm 10% nhóm cà phê đặc biệt'),(26,2,'Trà vải',2,NULL,'Giảm 5.000đ trà trái cây'),
 (27,1,'Latte',2,NULL,'Giảm 10% nhóm cà phê đặc biệt'),(27,2,'Muffin việt quất',1,NULL,'Giảm 10% đồ ăn nhẹ'),
-(28,1,'Sinh tố bơ',1,NULL,NULL),(28,2,'Trà nhiệt đới',2,NULL,'Giảm 5.000đ trà trái cây');
+(28,1,'Sinh tố bơ',1,NULL,'Giảm 5% sinh tố'),(28,2,'Trà nhiệt đới',2,NULL,'Giảm 5.000đ trà trái cây');
 
 CREATE TEMPORARY TABLE bo_sung_phieu_nhap (
   bo_sung_key INT PRIMARY KEY,
@@ -354,7 +430,13 @@ INSERT INTO bo_sung_phieu_nhap VALUES
 (1,24,'08:30:00','Công ty Nguyên Liệu Pha Chế Việt','0909990012'),
 (2,16,'09:15:00','Trang trại Trái Cây Miền Nam','0909990012'),
 (3,8,'08:45:00','Lò bánh Ngọt Sài Gòn','0909990012'),
-(4,2,'10:00:00','Công ty Sữa và Nguyên Liệu Pha Chế','0909990012');
+(4,2,'10:00:00','Công ty Sữa và Nguyên Liệu Pha Chế','0909990012'),
+(5,20,'08:15:00','Công ty Trà Bảo Lộc','0909990015'),
+(6,14,'09:30:00','Công ty Siro & Mứt Pha Chế Á Âu','0909990016'),
+(7,10,'10:15:00','Công ty Cà phê Tây Nguyên','0909990011'),
+(8,6,'08:50:00','Đại lý Sữa và Nguyên liệu Sài Gòn','0909990012'),
+(9,4,'09:40:00','Nhà phân phối Bao Bì & Ly Nhựa','0909990015'),
+(10,1,'11:00:00','Cơ sở Đá Sạch & Nước Tinh Khiết','0909990016');
 
 CREATE TEMPORARY TABLE bo_sung_chi_tiet_nhap (
   bo_sung_key INT NOT NULL,
@@ -367,7 +449,13 @@ INSERT INTO bo_sung_chi_tiet_nhap VALUES
 (1,'Cà phê bột',1000,210),(1,'Trà đen',500,95),(1,'Bột matcha',500,320),(1,'Bột cacao',500,160),(1,'Syrup đào',500,70),(1,'Syrup vải',500,75),
 (2,'Cam tươi',2500,22),(2,'Chanh tươi',1000,18),(2,'Ổi tươi',2500,16),(2,'Dưa hấu',3000,12),(2,'Dâu tây',1000,65),(2,'Việt quất',300,120),(2,'Bơ tươi',2000,35),
 (3,'Bột mì',3000,18),(3,'Trứng gà',60,2500),(3,'Phô mai kem',1000,110),(3,'Chocolate chips',500,90),(3,'Bánh mì',25,6500),(3,'Bơ lạt',500,95),
-(4,'Sữa tươi',3000,24),(4,'Kem tươi',1000,68),(4,'Sữa chua',1000,28),(4,'Mật ong',500,75),(4,'Syrup dâu',500,70),(4,'Bột đá xay',1000,35);
+(4,'Sữa tươi',3000,24),(4,'Kem tươi',1000,68),(4,'Sữa chua',1000,28),(4,'Mật ong',500,75),(4,'Syrup dâu',500,70),(4,'Bột đá xay',1000,35),
+(5,'Trà đen',1000,92),(5,'Bột matcha',300,315),
+(6,'Syrup đào',1000,68),(6,'Syrup vải',1000,72),(6,'Syrup dâu',1000,68),
+(7,'Cà phê bột',2000,205),(7,'Đường',2000,22),
+(8,'Sữa đặc',2000,55),(8,'Sữa tươi',2000,24),
+(9,'Bột mì',2000,18),(9,'Chocolate chips',500,88),
+(10,'Cam tươi',2000,21),(10,'Chanh tươi',1000,17);
 
 CREATE TEMPORARY TABLE bo_sung_nhap_moi (
   ma_phieu_nhap INT NOT NULL,
@@ -425,7 +513,7 @@ UPDATE PhieuNhap p
 JOIN (SELECT ma_phieu_nhap, SUM(so_luong_nhap * don_gia_nhap) AS tong FROM ChiTietNhap GROUP BY ma_phieu_nhap) x
   ON x.ma_phieu_nhap = p.ma_phieu_nhap
 SET p.tong_tien_nhap = x.tong
-WHERE p.ma_ncc IN (SELECT ma_ncc FROM NhaCungCap WHERE ten_ncc IN ('Công ty Nguyên Liệu Pha Chế Việt','Trang trại Trái Cây Miền Nam','Lò bánh Ngọt Sài Gòn','Công ty Sữa và Nguyên Liệu Pha Chế'));
+WHERE p.ma_ncc IN (SELECT ma_ncc FROM NhaCungCap WHERE ten_ncc IN ('Công ty Nguyên Liệu Pha Chế Việt','Trang trại Trái Cây Miền Nam','Lò bánh Ngọt Sài Gòn','Công ty Sữa và Nguyên Liệu Pha Chế','Công ty Trà Bảo Lộc','Công ty Siro & Mứt Pha Chế Á Âu','Công ty Cà phê Tây Nguyên','Đại lý Sữa và Nguyên liệu Sài Gòn','Nhà phân phối Bao Bì & Ly Nhựa','Cơ sở Đá Sạch & Nước Tinh Khiết'));
 
 -- 6b. Tao cac order da thanh toan; moi nhan vien co so_thu_tu rieng theo ngay.
 INSERT INTO HoaDon (ma_khach_hang, ma_nhan_vien, so_thu_tu, thoi_gian_tao, trang_thai, phuong_thuc_thanh_toan, tong_tien)

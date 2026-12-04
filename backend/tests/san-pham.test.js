@@ -1,4 +1,4 @@
-// Test module san-pham: POS-01 (menu), SP-01 (danh mục), SP-02..SP-05 (sản phẩm). Cần MySQL + dữ liệu mẫu (npm run db:init).
+// Test module san-pham: POS-01 (menu), SP-01 (danh mục), SP-02..SP-05 (sản phẩm). Cần MySQL + dữ liệu mẫu (npm run db:test).
 // Test tự dọn dữ liệu nó tạo (tên bắt đầu bằng TEST_).
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'khoa-chi-dung-cho-test';
 const { test, before, after } = require('node:test');

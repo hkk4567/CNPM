@@ -978,3 +978,20 @@ Lỗi sót: lần trước chỉ chặn việc NHẬN đơn, nên acc 1 nhận x
 - san-pham.test.js và cong-khai-san-pham-don.test.js: không sửa gì; lỗi trước đó chỉ do TEST_ON_SP còn sót từ hoa-don-online. Hết sót thì qua.
 - Kết quả: nạp CSDL sạch bằng npm run db:init, chạy lần lượt cả 34 file tests/*.test.js (mỗi file một lệnh `node --test <file>`) đều qua, không file nào lỗi hay treo; sau đó không còn khách/sản phẩm TEST_ hay hóa đơn năm 2031 trong CSDL.
 - Cập nhật mục "Còn tồn tại" ở trên: không còn test lỗi đã biết. Vẫn nên chạy từng file thay vì cả bộ cùng lúc (các file dùng chung một CSDL).
+
+
+## Chia 2 chế độ nạp CSDL + dữ liệu demo (du-lieu-bo-sung.sql bản mới)
+- `npm run db:init` (cd backend): XÓA và dựng lại, nạp schema.sql + seed.sql + du-lieu-bo-sung.sql = DỮ LIỆU DEMO đầy đủ (30 sản phẩm/10 danh mục, 10 nhân viên + 10 tài khoản, 15 khách, 10 nhà cung cấp, 28 nguyên liệu, 10 khuyến mãi SP, 10 khuyến mãi hóa đơn, 10 voucher, 10 phiếu nhập, 28 hóa đơn lịch sử có snapshot).
+- `npm run db:test`: XÓA và dựng lại, chỉ schema.sql + seed.sql (8 sản phẩm...). Dùng trước `npm test`: các file trong backend/tests giả định đúng bộ dữ liệu này (đã thử: 6 file lỗi nếu chạy sau db:init vì tổng tiền/số món/tài khoản nghiviec khác). Cả hai lệnh đều xóa toàn bộ dữ liệu cũ.
+- scripts/db-init.js: tham số `--chi-mau` (schema+seed), `--schema-only`, mặc định = đủ demo. package.json thêm script `db:test`. Sửa cach_chay.md (hai lệnh, bảng tài khoản demo, mục Kiểm thử) và comment đầu các file test (`db:init` -> `db:test`).
+- database/du-lieu-bo-sung.sql: thay bằng bản người dùng gửi (có danh mục Topping, đổi CRLF -> LF), kèm sửa: (1) điền khuyến mãi cho 14 dòng hóa đơn trước đó để NULL dù sản phẩm thuộc khuyến mãi đang chạy (Nước cam/ép ổi/dưa hấu -> "Giảm 4.000đ nước ép"; Matcha/Chocolate đá xay -> "Giảm 15% nhóm đá xay"; Sinh tố bơ -> "Giảm 5% sinh tố"), snapshot ChiTietHoaDonKhuyenMai tự sinh theo; (2) thêm công thức cho 2 topping (Trân châu trắng: Trân châu 30g; Kem cheese: Phô mai kem 25g + Kem tươi 20ml); (3) ghi chú đầu file nói rõ mật khẩu cả 7 tài khoản mới và cách dùng 2 chế độ.
+- Kiểm tra: chạy lại file demo lần 2 số dòng/tồn kho không đổi; bộ kiểm tra SQL 16 mục đều 0 lỗi (riêng mục 9 còn 2 = Bánh tiramisu, Croissant của seed chưa có công thức, giữ nguyên); sau db:test cả 34 file test đều qua.
+- Lưu ý còn lại: (1) 2 dòng "Trà đào cam sả" (đơn 3 và 18) chỉ áp "Giảm 5.000đ trà trái cây", không áp thêm khuyến mãi mẫu "Khuyến mãi đã hết hạn" (hết hạn đúng lúc nạp); (2) hai hóa đơn "hôm nay" (08:15, 09:40) sẽ có giờ ở tương lai nếu nạp trước giờ đó.
+
+
+## Phân trang mục "Thực đơn" ở trang chủ khách (/)
+- Vấn đề: trang chủ (frontend/src/pages/cong-khai/DatHang.jsx) vẽ toàn bộ món của nhóm/từ khóa đang chọn nên menu càng nhiều món thì trang càng dài (trang /san-pham đã có phân trang từ trước).
+- Sửa DatHang.jsx: hằng MOI_TRANG_MENU = 8 (lưới 4 cột x 2 hàng trên máy tính, 2 cột x 4 hàng trên điện thoại); menu đã tải đủ nên cắt ở trình duyệt (danhSachTrang). Dùng lại component PhanTrang trong chung.jsx (giống trang Sản phẩm). Đổi nhóm hoặc gõ tìm kiếm thì về trang 1; trang vượt quá số trang thì lùi về trang cuối; đổi trang thì cuộn về đầu mục Thực đơn; nếu chỉ có 1 trang thì không hiện thanh phân trang. Hiệu ứng hiện dần (bw-reveal) chạy lại cho các món ở trang mới (đổi deps của IntersectionObserver sang danhSachTrang). Mục "Sản phẩm nổi bật" ở đầu trang không đổi (đã giới hạn 15 món).
+- Sửa khach-trang.css: luật `.kt-pt button:hover` (chữ vàng) đè lên `.is-on` (chữ nâu trên nền vàng) khiến số trang đang chọn bị mất chữ khi chuột còn đang trỏ vào; đổi thành `:hover:not(:disabled):not(.is-on)`. Lỗi có sẵn, cũng ảnh hưởng trang Sản phẩm.
+- Kiểm tra: build vite thành công; frontend `node --test` 55/55; Playwright trên dữ liệu demo (29 món còn bán -> 4 trang: 8+8+8+5) cả 1366px và 390px đều qua 20/20 bước: trang 1 = 8 món, sang trang 2 khác trang 1, trang cuối 5 món và khóa nút Sau, chọn nhóm "Trà trái cây" (4 món) thì mất phân trang, về "Tất cả" về trang 1, tìm "matcha" vẫn lọc trên toàn menu, không lỗi JS.
+- Muốn đổi số món mỗi trang: sửa MOI_TRANG_MENU ở đầu DatHang.jsx.

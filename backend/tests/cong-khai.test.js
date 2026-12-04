@@ -1,5 +1,5 @@
 // Test cong-khai: web khách hàng. Xem menu công khai; đăng ký/đăng nhập khách; thêm giỏ + đặt hàng BẮT BUỘC đăng nhập.
-// Cần MySQL + dữ liệu mẫu (npm run db:init). Dữ liệu riêng của file này: khách TEST_CK_*, sản phẩm TEST_CK_SP (không công thức nên không trừ kho),
+// Cần MySQL + dữ liệu mẫu (npm run db:test). Dữ liệu riêng của file này: khách TEST_CK_*, sản phẩm TEST_CK_SP (không công thức nên không trừ kho),
 // SĐT 0999000xxx; tự dọn trong after(). Mỗi file test chỉ khẳng định trên dữ liệu của chính mình.
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'khoa-chi-dung-cho-test';
 process.env.CONG_KHAI_TOI_DA_DAT_HANG = '1000';
